@@ -1,6 +1,7 @@
 import { ExternalLink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Certification } from '../schemas/content';
+import { isSafeHttpsUrl } from '../services/githubCms';
 
 export interface CertificationsSectionProps {
   certifications: Certification[];
@@ -90,7 +91,7 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
                 >
                   Lihat Bukti Sertifikat
                 </button>
-                {cert.verifyUrl ? (
+                {cert.verifyUrl && isSafeHttpsUrl(cert.verifyUrl) ? (
                   <a
                     href={cert.verifyUrl}
                     target="_blank"
@@ -156,7 +157,7 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
                 ) : (
                   <span />
                 )}
-                {selectedCert.verifyUrl ? (
+                {selectedCert.verifyUrl && isSafeHttpsUrl(selectedCert.verifyUrl) ? (
                   <a
                     href={selectedCert.verifyUrl}
                     target="_blank"
