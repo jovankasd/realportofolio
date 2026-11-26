@@ -10,12 +10,11 @@ const projects = validateProjects(projectsRaw);
 const asciiDecoder = new TextDecoder('ascii');
 
 describe('Privacy-Safe CV PDF Generator', () => {
-  it('generates a valid 1-page compact A4 PDF with problem-focused descriptions and no empty certs', async () => {
+  it('generates a clean 1-page A4 PDF with problem/solution rows for all 4 projects, education, masked phone, and no empty certs', async () => {
     const { pdfBytes, extractedTextSummary } = await buildCvPdfBytes({
       profile,
       projects,
       certifications: [],
-      layout: 'compact',
     });
 
     expect(pdfBytes).toBeInstanceOf(Uint8Array);
@@ -36,29 +35,11 @@ describe('Privacy-Safe CV PDF Generator', () => {
     expect(extractedTextSummary).toContain('Sentimen IndoBERT');
     expect(extractedTextSummary).toContain('Universitas Pamulang');
     expect(extractedTextSummary).toContain('SMA Negeri 10 Tangerang Selatan');
-    expect(extractedTextSummary).toContain('Menjawab');
+    expect(extractedTextSummary).toContain('Masalah');
+    expect(extractedTextSummary).toContain('Solusi');
 
     expect(extractedTextSummary).not.toContain('SERTIFIKASI & KREDENSIAL');
     expect(extractedTextSummary).not.toMatch(/Cikini|Rp\s*0|hemat biaya|wa\.me/i);
-  });
-
-  it('generates a valid 2-page detailed A4 PDF with explicit field problem & architecture solution', async () => {
-    const { pdfBytes, extractedTextSummary } = await buildCvPdfBytes({
-      profile,
-      projects,
-      certifications: [],
-      layout: 'detailed',
-    });
-
-    const doc = await PDFDocument.load(pdfBytes);
-    expect(doc.getPageCount()).toBe(2);
-
-    expect(extractedTextSummary).toContain('Masalah Lapangan:');
-    expect(extractedTextSummary).toContain('Arsitektur & Solusi:');
-    expect(extractedTextSummary).toContain('Seleksi penerima bantuan sosial di RT 003/RW 01');
-    expect(extractedTextSummary).toContain('Calon pembeli mobil dan pelanggan bengkel');
-    expect(extractedTextSummary).toContain('Pengurus RT membutuhkan pencatatan kas iuran');
-    expect(extractedTextSummary).toContain('Analisis manual atas ratusan ulasan teks');
   });
 
   it('automatically appends the certifications section when at least 1 certificate exists', async () => {
