@@ -1,0 +1,185 @@
+{
+  "identity": {
+    "fullName": "Jovanka Surya Dilla",
+    "shortBrand": "JOVANKA S.D.",
+    "monogram": "J/S",
+    "roleTag": "WEB ENGINEER & AI ORCHESTRATOR",
+    "heroEyebrow": "SISTEM WEB & AGENTIC AI",
+    "locationYearTag": "TANGERANG SELATAN · 2026",
+    "heroBio": "Mengorkestrasi peran-peran agen AI menjadi aplikasi web nyata: arsitektur efisien, teruji, dan siap didemokan langsung.",
+    "portraitPath": "/images/FotoSaya_cutout.png",
+    "cvPath": "/CV_Jovanka_Surya_Dilla_IT.pdf"
+  },
+  "contact": {
+    "email": "jovankasuryad58296@gmail.com",
+    "githubUrl": "https://github.com/jovankasd",
+    "githubHandle": "github.com/jovankasd",
+    "phoneDisplay": "+62 8XX-XXXX-XXXX",
+    "phoneNote": "Disamarkan untuk privasi",
+    "location": "Tangerang Selatan, Indonesia"
+  },
+  "heroMetrics": [
+    {
+      "value": "04",
+      "label": "PROYEK NYATA GITHUB"
+    },
+    {
+      "value": "STATIC",
+      "label": "ARSITEKTUR CEPAT"
+    },
+    {
+      "value": "S1 TI",
+      "label": "UNPAM · 2023–SKRG"
+    }
+  ],
+  "orbitCards": [
+    {
+      "step": "01",
+      "title": "01 · AGEN ARSITEK",
+      "description": "Arsitektur efisien & skema data aman",
+      "mobileTitle": "01 ARSITEK",
+      "mobileDescription": "Arsitektur Efisien"
+    },
+    {
+      "step": "02",
+      "title": "02 · AGEN UI / UX",
+      "description": "Monokrom editorial & kontras WCAG",
+      "mobileTitle": "02 UI / UX",
+      "mobileDescription": "Monokrom WCAG"
+    },
+    {
+      "step": "03",
+      "title": "03 · AGEN ENGINEER",
+      "description": "React 19, Three.js & /kelola",
+      "mobileTitle": "03 ENGINEER",
+      "mobileDescription": "Three.js + GSAP"
+    },
+    {
+      "step": "04",
+      "title": "04 · AGEN AUDITOR",
+      "description": "Uji Vitest & nol data fiktif",
+      "mobileTitle": "04 AUDITOR",
+      "mobileDescription": "Uji Vitest"
+    }
+  ],
+  "education": [
+    {
+      "institution": "Universitas Pamulang",
+      "period": "2023–Sekarang",
+      "degree": "S1 Teknik Informatika",
+      "highlight": "IPK 3,08 / 4,00",
+      "details": "Machine Learning, Pemrograman Web, Jaringan Komputer, Struktur Data, Sistem Berkas, Basis Data"
+    },
+    {
+      "institution": "SMA Negeri 10 Tangerang Selatan",
+      "period": "2019–2023",
+      "degree": "Jurusan IPA",
+      "highlight": "Anggota MPK",
+      "details": "Anggota Majelis Permusyawaratan Kelas (MPK)"
+    }
+  ],
+  "skillTags": [
+    "React & TypeScript",
+    "Three.js & GSAP",
+    "Laravel / PHP",
+    "Django & Flask",
+    "Gemini XAI",
+    "IndoBERT",
+    "Agentic Orchestration"
+  ],
+  "skillGroups": [
+    {
+      "category": "Frontend & UI",
+      "items": [
+        "React",
+        "TypeScript",
+        "Vite",
+        "Tailwind CSS",
+        "Blade",
+        "Alpine.js",
+        "HTML/CSS"
+      ]
+    },
+    {
+      "category": "3D & Motion",
+      "items": [
+        "Three.js",
+        "GSAP"
+      ]
+    },
+    {
+      "category": "Backend & Data",
+      "items": [
+        "Laravel / PHP",
+        "Django / Flask Python",
+        "SQLite",
+        "MySQL",
+        "PostgreSQL"
+      ]
+    },
+    {
+      "category": "AI & Pendukung",
+      "items": [
+        "Agentic AI Orchestration",
+        "Gemini API XAI",
+        "IndoBERT PyTorch / HuggingFace",
+        "Prompt Engineering",
+        "Git / GitHub",
+        "Vitest / Pytest / Pest",
+        "Excel Pengolahan Data",
+        "Komunikasi & Problem Solving"
+      ]
+    }
+  ],
+  "autoCertNote": {
+    "label": "MODUL SERTIFIKASI OTOMATIS",
+    "description": "Tersembunyi rapi saat masih kosong (0 sertifikat). Otomatis muncul begitu sertifikat terbit dan diunggah lewat /kelola."
+  },
+  "demoReadiness": {
+    "label": "KESIAPAN DEMO LANGSUNG",
+    "description": "Keempat sistem siap dijalankan langsung saat pertemuan. Dokumentasi ADR & suite pengujian terverifikasi."
+  },
+  "aiProcessSteps": [
+    {
+      "step": "01",
+      "role": "Agen Arsitek",
+      "title": "DISCOVER & ARSITEKTUR",
+      "description": "Menetapkan batas arsitektur (efisiensi infrastruktur, privasi data, nol halusinasi AI) sebelum satu baris kode ditulis."
+    },
+    {
+      "step": "02",
+      "role": "Agen UI/UX",
+      "title": "DESIGN & SPATIAL UI",
+      "description": "Mengarahkan tata letak editorial monokrom, kontras WCAG, serta lapisan 3D ringan ramah ponsel."
+    },
+    {
+      "step": "03",
+      "role": "Agen Engineer",
+      "title": "DEVELOP & GUARDRAILS",
+      "description": "Memecah tugas kode TypeScript ketat: memisahkan logika deterministik dari layer generatif AI."
+    },
+    {
+      "step": "04",
+      "role": "Agen Auditor",
+      "title": "AUDIT & VERIFIKASI",
+      "description": "Menguji alur di Vitest, membersihkan klaim fiktif, dan memverifikasi hasil render sebelum rilis."
+    }
+  ],
+  "principleQuote": {
+    "text": "AI yang hebat bukan yang menggantikan cara berpikir manusia, melainkan yang diatur batasannya agar melahirkan sistem nyata yang aman, terukur, dan berguna bagi warga.",
+    "author": "Jovanka Surya Dilla",
+    "caption": "Prinsip Kerja · Hybrid SAW + Agentic AI"
+  },
+  "codeProofs": [
+    {
+      "label": "BUKTI NYATA 01 · saw_engine.py (spk-bansos-jurangmangu-barat)",
+      "filePath": "backend/apps/results/services/saw_engine.py",
+      "code": "PRECISION = Decimal(\"0.0001\")\n# SAW menentukan peringkat secara deterministik di backend.\n# Validasi minimum >= 2 calon KPM berstatus ELIGIBLE sebelum normalisasi."
+    },
+    {
+      "label": "BUKTI NYATA 02 · xai_service.py (Gemini XAI + Deterministic Fallback)",
+      "filePath": "backend/apps/results/services/xai_service.py",
+      "code": "class XaiNarrative(BaseModel):\n  # Gemini API (google-genai) hanya menerima payload anonim hasil SAW.\n  # Jika layanan AI gagal, sistem otomatis memakai Deterministic Rule-Based Fallback."
+    }
+  ]
+}

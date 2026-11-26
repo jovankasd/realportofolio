@@ -1,0 +1,206 @@
+[
+  {
+    "slug": "spk-bansos-jurangmangu-barat",
+    "number": "01",
+    "title": "SPK Bansos Hibrida",
+    "subtitle": "SAW + GEMINI XAI · SKRIPSI",
+    "category": "Proyek Skripsi · Sistem Pendukung Keputusan",
+    "roleHighlight": "PERAN · SOLO DEVELOPER",
+    "roleProof": "Skor 4 desimal + Fallback XAI",
+    "summary": "Skor SAW 4 desimal di Django + narasi Gemini berpayload anonim & fallback aturan untuk seleksi KPM Bansos RT 003/RW 01 Kel. Jurangmangu Barat.",
+    "problem": "Seleksi penerima bantuan sosial di RT 003/RW 01 Kel. Jurangmangu Barat membutuhkan perankingan yang adil sekaligus penjelasan yang mudah dipahami warga tanpa membocorkan data identitas pribadi ke layanan AI eksternal.",
+    "solution": "Menerapkan prinsip SAW menentukan peringkat, LLM menjelaskan hasilnya. Bobot kriteria dikunci per periode (1,0000), warga Tidak Memenuhi Syarat (TMS) disaring sebelum normalisasi, tie-breaker 4 tingkat dijalankan secara deterministik, dan Gemini API hanya menerima payload anonim dengan fallback aturan lokal serta ekspor PDF Berita Acara lewat ReportLab.",
+    "roleAndStack": "Pengembang tunggal (solo developer) yang merancang arsitektur penuh, engine SAW presisi 4 desimal, integrasi Gemini XAI, serta pengujian otomatis di Pytest, Vitest, dan GitHub Actions CI.",
+    "accessAndDemo": "Repositori bersifat privat untuk menjaga privasi dokumen skripsi dan data wilayah. Demonstrasi aplikasi penuh beserta ekspor Berita Acara PDF tersedia secara lokal saat pertemuan langsung.",
+    "stack": [
+      "React 18",
+      "TypeScript",
+      "Vite 6",
+      "Tailwind CSS 4",
+      "TanStack Query",
+      "Django 5.2 LTS",
+      "DRF + SimpleJWT",
+      "Gemini XAI",
+      "ReportLab PDF",
+      "Pytest & Vitest"
+    ],
+    "isFeatured": true,
+    "isPrivate": true,
+    "repoUrl": null,
+    "demoNote": "Privat · Demo Lokal",
+    "cardTheme": "carbon",
+    "accentColor": "indigo",
+    "architectureNodes": [
+      {
+        "step": "01",
+        "title": "React 18 + TS",
+        "subtitle": "Antarmuka Warga & Admin",
+        "tone": "dark"
+      },
+      {
+        "step": "02",
+        "title": "Django REST + JWT",
+        "subtitle": "Otorisasi Wilayah & Snapshot",
+        "tone": "slate"
+      },
+      {
+        "step": "03",
+        "title": "Engine SAW Decimal",
+        "subtitle": "Skor 4 Desimal & Filter TMS",
+        "tone": "accent"
+      },
+      {
+        "step": "04",
+        "title": "Gemini XAI + Fallback",
+        "subtitle": "Narasi Payload Anonim",
+        "tone": "dark"
+      }
+    ]
+  },
+  {
+    "slug": "projek-auto-company",
+    "number": "02",
+    "title": "Dealer Pro",
+    "subtitle": "SHOWROOM 2.5D & BENGKEL",
+    "category": "Portal Otomotif · Laravel Monolith",
+    "roleHighlight": "PERAN · SOLO DEVELOPER",
+    "roleProof": "Tiket TD-/SRV- + Lock Stok Atomik",
+    "summary": "Platform portal otomotif Laravel 11 monolith: showroom interaktif 2.5D, katalog suku cadang OEM, booking tanpa login (TD-/SRV-), lacak tiket publik, dan penguncian stok atomik.",
+    "problem": "Calon pembeli mobil dan pelanggan bengkel sering kesulitan melihat katalog kendaraan beserta estimasi suku cadang dan memantau status antrean servis secara real-time tanpa keharusan membuat akun terlebih dahulu.",
+    "solution": "Membangun monolith Laravel 11 + Blade + Tailwind CSS + Alpine.js dengan showroom interaktif 2.5D (Swiper + GSAP), alur Test Drive (TD-) dan Booking Servis (SRV-) tanpa login dengan pelacakan tiket publik, work order bengkel memakai penguncian stok atomik (lockForUpdate), 4 peran staf internal (/logind), notifikasi multi-kanal, serta dokumentasi ADR-001 s.d. ADR-008.",
+    "roleAndStack": "Pengembang tunggal (solo developer) yang membangun skema basis data, logika work order bengkel, otorisasi 4 peran staf, antarmuka showroom 2.5D, serta dokumentasi keputusan arsitektur (ADR).",
+    "accessAndDemo": "Repositori publik tersedia di GitHub (jovankasd/projek_auto-company) lengkap dengan dokumentasi ADR-001 sampai ADR-008 dan dapat didemokan langsung secara lokal.",
+    "stack": [
+      "Laravel 11",
+      "PHP",
+      "Blade",
+      "Tailwind CSS",
+      "Alpine.js",
+      "Swiper & GSAP",
+      "MySQL / SQLite",
+      "Pest"
+    ],
+    "isFeatured": true,
+    "isPrivate": false,
+    "repoUrl": "https://github.com/jovankasd/projek_auto-company",
+    "demoNote": "Publik · GitHub",
+    "cardTheme": "white",
+    "accentColor": "indigo",
+    "architectureNodes": [
+      {
+        "step": "01",
+        "title": "Showroom 2.5D",
+        "subtitle": "Swiper + GSAP & Katalog OEM",
+        "tone": "dark"
+      },
+      {
+        "step": "02",
+        "title": "Booking Slot",
+        "subtitle": "Tiket Publik TD- & SRV-",
+        "tone": "accent"
+      },
+      {
+        "step": "03",
+        "title": "Lock Stok Atomik",
+        "subtitle": "Work Order lockForUpdate",
+        "tone": "slate"
+      }
+    ]
+  },
+  {
+    "slug": "asisten-rt-003",
+    "number": "03",
+    "title": "Asisten RT 003",
+    "subtitle": "PWA WARGA OFFLINE-FIRST",
+    "category": "Aplikasi Administrasi Warga · PWA Offline-First",
+    "roleHighlight": "PERAN · SOLO DEVELOPER",
+    "roleProof": "Link WA #d= + Ekspor PDF A4 Resmi",
+    "summary": "Aplikasi mobile offline-first dengan arsitektur efisien tanpa langganan server: pengisian Surat Pengantar lewat link WhatsApp (#wa= / #d=), terbitan PDF A4 resmi, dan Kas Pos Amplop.",
+    "problem": "Pengurus RT membutuhkan pencatatan kas iuran warga yang transparan sekaligus penerbitan surat pengantar resmi yang cepat tanpa membebani warga dengan biaya server bulanan atau koneksi internet yang selalu stabil.",
+    "solution": "Merancang PWA mobile-first offline-first berbasis React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + vite-plugin-pwa + jsPDF. Pengisian mandiri Surat Pengantar melalui parameter tautan WhatsApp (#wa= / #d=) menghasilkan PDF A4 resmi langsung di perangkat, sementara Kas RT Pos Amplop (Satpam, Sampah, Kas Umum) sinkron dengan ceklis iuran bulanan dan salin laporan WA 1-klik.",
+    "roleAndStack": "Pengembang tunggal (solo developer) yang merancang struktur data lokal aman privasi, parser parameter link WhatsApp, generator PDF A4 jsPDF, dan antarmuka PWA mobile-first.",
+    "accessAndDemo": "Repositori privat demi menjaga privasi data warga dan pengurus RT. Aplikasi siap dijalankan dan didemokan langsung lewat perangkat seluler maupun desktop.",
+    "stack": [
+      "React 19",
+      "TypeScript",
+      "Vite 6",
+      "Tailwind CSS 4",
+      "vite-plugin-pwa",
+      "jsPDF"
+    ],
+    "isFeatured": true,
+    "isPrivate": true,
+    "repoUrl": null,
+    "demoNote": "Privat · Demo Lokal",
+    "cardTheme": "graphite",
+    "accentColor": "emerald",
+    "architectureNodes": [
+      {
+        "step": "01",
+        "title": "Link WA #d=",
+        "subtitle": "Isi Mandiri Data Surat",
+        "tone": "dark"
+      },
+      {
+        "step": "02",
+        "title": "Verifikasi RT",
+        "subtitle": "Kas Pos Amplop & Iuran",
+        "tone": "accent"
+      },
+      {
+        "step": "03",
+        "title": "PDF A4 Resmi",
+        "subtitle": "Ekspor Offline via jsPDF",
+        "tone": "slate"
+      }
+    ]
+  },
+  {
+    "slug": "sentiment-analysis-web",
+    "number": "04",
+    "title": "Sentimen IndoBERT",
+    "subtitle": "NLP ANALISIS ULASAN",
+    "category": "Proyek Akademik AI · Natural Language Processing",
+    "roleHighlight": "PERAN · SOLO DEVELOPER",
+    "roleProof": "IndoBERT Lazy-Load + Chart.js",
+    "summary": "Aplikasi web NLP Python + Flask + PyTorch memakai model IndoBERT untuk mengklasifikasikan ulasan bahasa Indonesia (Positif, Netral, Negatif) dengan lazy loading dan Chart.js.",
+    "problem": "Analisis manual atas ratusan ulasan teks berbahasa Indonesia sering lambat dan tidak konsisten dalam mengenali sentimen Positif, Netral, atau Negatif beserta kata kunci dominan.",
+    "solution": "Mengembangkan aplikasi web Flask + PyTorch + HuggingFace (w11wo/indonesian-roberta-base-sentiment-classifier) dengan teknik lazy loading agar memori tetap ringan, penyaring kata kasar (profanity fallback), tema antarmuka dinamis sesuai hasil sentimen, serta visualisasi distribusi grafik Chart.js dan Wordcloud.",
+    "roleAndStack": "Pengembang tunggal (solo developer) untuk proyek akademik Mata Kuliah Kecerdasan Buatan menggunakan Python, Flask, PyTorch, HuggingFace Transformers, Chart.js, dan Wordcloud.",
+    "accessAndDemo": "Repositori publik tersedia lengkap di GitHub (jovankasd/sentiment-analysis-web) beserta kode inferensi dan tampilan web.",
+    "stack": [
+      "Python",
+      "Flask",
+      "PyTorch",
+      "HuggingFace IndoBERT",
+      "Chart.js",
+      "Wordcloud"
+    ],
+    "isFeatured": true,
+    "isPrivate": false,
+    "repoUrl": "https://github.com/jovankasd/sentiment-analysis-web",
+    "demoNote": "Publik · GitHub",
+    "cardTheme": "mist",
+    "accentColor": "indigo",
+    "architectureNodes": [
+      {
+        "step": "01",
+        "title": "Input Teks",
+        "subtitle": "Filter Kata Kasar & Praolah",
+        "tone": "dark"
+      },
+      {
+        "step": "02",
+        "title": "IndoBERT Lazy-Load",
+        "subtitle": "Klasifikasi PyTorch 3 Kelas",
+        "tone": "accent"
+      },
+      {
+        "step": "03",
+        "title": "Chart.js & Wordcloud",
+        "subtitle": "Visualisasi & Tema Dinamis",
+        "tone": "slate"
+      }
+    ]
+  }
+]

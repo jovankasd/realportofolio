@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-porcelain: #FAFAFA;
+  --color-surface-muted: #F4F4F5;
+  --color-line-light: #E4E4E7;
+  --color-ink: #09090B;
+  --color-ink-secondary: #52525B;
+  --color-ink-muted: #71717A;
+  --color-carbon: #09090B;
+  --color-carbon-surface: #121216;
+  --color-line-dark: #27272A;
+  --color-cobalt: #4F46E5;
+  --color-cobalt-light: #818CF8;
+  --color-cobalt-wash: #EEF2FF;
+  --color-emerald-accent: #059669;
+  --color-emerald-light: #34D399;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-porcelain);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.bg-porcelain-cyclorama {
+  background:
+    radial-gradient(circle at 50% 35%, rgb(224 231 255 / 0.25), transparent 60%),
+    linear-gradient(180deg, #FFFFFF 0%, #F4F4F6 55%, #EAECEF 100%);
+}
+
+.bg-carbon-stage {
+  background:
+    radial-gradient(circle at 50% 25%, rgb(49 46 129 / 0.22), transparent 62%),
+    linear-gradient(180deg, #16161B 0%, #09090B 55%, #050507 100%);
+}
+
+.hero-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 2px #09090B;
+}
