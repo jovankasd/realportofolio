@@ -78,7 +78,18 @@ function wrapText(text, font, size, maxWidth) {
   return lines;
 }
 
-export async function buildCvPdfBytes({ profile, projects, certifications = [] }) {
+const COMPACT_PROBLEM_SOLUTIONS = {
+  'spk-bansos-jurangmangu-barat':
+    'Menjawab kebutuhan seleksi bansos RT yang adil tanpa membocorkan data warga ke AI: skor SAW deterministik 4 desimal di Django + narasi Gemini berpayload anonim & fallback aturan lokal.',
+  'projek-auto-company':
+    'Menjawab kendala akses katalog & status servis tanpa keharusan membuat akun: showroom interaktif 2.5D, tiket publik TD-/SRV-, dan penguncian stok atomik (lockForUpdate) pada monolith Laravel 11.',
+  'asisten-rt-003':
+    'Menjawab administrasi kas RT dan pembuatan surat pengantar tanpa biaya server bulanan: PWA offline-first via tautan WhatsApp (#d=), terbitan PDF A4 mandiri di perangkat, dan kas pos amplop.',
+  'sentiment-analysis-web':
+    'Menjawab lambatnya evaluasi manual ulasan teks berbahasa Indonesia: aplikasi web NLP PyTorch IndoBERT untuk klasifikasi 3 kelas dengan lazy loading memori hemat dan visualisasi Chart.js.',
+};
+
+export async function buildCvPdfBytes({ profile, projects, certifications = [], layout = 'compact' }) {
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(`CV - ${sanitizeText(profile.identity.fullName)}`);
   pdfDoc.setAuthor(sanitizeText(profile.identity.fullName));
@@ -135,12 +146,12 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
   }
 
   function drawSectionHeader(title) {
-    ensureSpace(34);
-    y -= 6;
+    ensureSpace(32);
+    y -= layout === 'detailed' ? 7 : 5;
     drawLineText(title, MARGIN_X, y, { font: fonts.sansBold, size: 8.5, color: COLOR_MUTED });
     y -= 5;
     drawRule(y, 0.8, COLOR_INK);
-    y -= 13;
+    y -= layout === 'detailed' ? 12 : 10;
   }
 
   addPage();
@@ -156,7 +167,7 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
 
   drawLineText(profile.identity.fullName, MARGIN_X, y, {
     font: fonts.serifBold,
-    size: 22,
+    size: layout === 'detailed' ? 24 : 22,
     color: COLOR_INK,
   });
   y -= 16;
@@ -182,7 +193,7 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
   });
   y -= 2;
   drawRule(y, 1, COLOR_INK);
-  y -= 12;
+  y -= layout === 'detailed' ? 12 : 10;
 
   // Section 1: Profile summary
   drawSectionHeader('RINGKASAN PROFIL');
@@ -199,26 +210,53 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
     leading: 12,
     color: COLOR_SECONDARY,
   });
-  y -= 4;
+  y -= layout === 'detailed' ? 5 : 3;
 
   // Section 2: Real GitHub Projects
   drawSectionHeader('PROYEK REKAYASA & GITHUB');
   projects.forEach((project, idx) => {
-    const summaryLines = wrapText(project.summary, fonts.sans, 8.8, CONTENT_WIDTH);
+    if (layout === 'detailed' && idx === 2) {
+      addPage();
+    }
+
     const archText = `Alur Arsitektur: ${project.architectureNodes.map((n) => n.title).join(' -> ')}`;
     const archLines = wrapText(archText, fonts.sans, 8.2, CONTENT_WIDTH);
     const stackText = `Stack: ${project.stack.join(', ')}`;
     const stackLines = wrapText(stackText, fonts.sans, 8.2, CONTENT_WIDTH);
     const repoLines = project.repoUrl ? wrapText(`Repositori: ${project.repoUrl}`, fonts.sans, 8, CONTENT_WIDTH) : [];
 
+    let problemLines = [];
+    let solutionLines = [];
+    let compactLines = [];
+
+    if (layout === 'detailed') {
+      problemLines = wrapText(project.problem, fonts.sans, 8.5, CONTENT_WIDTH);
+      solutionLines = wrapText(project.solution, fonts.sans, 8.5, CONTENT_WIDTH);
+    } else {
+      const compactText =
+        COMPACT_PROBLEM_SOLUTIONS[project.slug] ||
+        `${project.problem ? `Menjawab: ${project.problem} ` : ''}${project.summary}`;
+      compactLines = wrapText(compactText, fonts.sans, 8.5, CONTENT_WIDTH);
+    }
+
     const neededHeight =
-      14 + // title row
-      11 + // category + role
-      summaryLines.length * 11.8 +
-      archLines.length * 10.8 +
-      stackLines.length * 10.8 +
-      repoLines.length * 10.5 +
-      14;
+      layout === 'detailed'
+        ? 14 + // title
+          11 + // category
+          10 + problemLines.length * 11.2 + // problem
+          10 + solutionLines.length * 11.2 + // solution
+          archLines.length * 10.5 +
+          stackLines.length * 10.5 +
+          repoLines.length * 10 +
+          20
+        : 13 +
+          10.5 +
+          compactLines.length * 11.2 +
+          archLines.length * 10.2 +
+          stackLines.length * 10.2 +
+          repoLines.length * 9.8 +
+          12;
+
     ensureSpace(neededHeight);
 
     const statusText = sanitizeText(project.isPrivate ? 'Repo Privat · Demo Lokal' : project.demoNote);
@@ -242,38 +280,63 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
       size: 8,
       color: COLOR_MUTED,
     });
-    y -= 12;
+    y -= 11.5;
 
     drawLineText(`${project.category} · ${project.roleHighlight}`, MARGIN_X, y, {
       font: fonts.sansBold,
       size: 8,
       color: COLOR_SECONDARY,
     });
-    y -= 11.5;
+    y -= 11;
 
-    for (const line of summaryLines) {
-      drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.8, color: COLOR_INK });
-      y -= 11.8;
+    if (layout === 'detailed') {
+      drawLineText('Masalah Lapangan:', MARGIN_X, y, {
+        font: fonts.sansBold,
+        size: 8.2,
+        color: COLOR_MUTED,
+      });
+      y -= 10.5;
+      for (const line of problemLines) {
+        drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.5, color: COLOR_INK });
+        y -= 11.2;
+      }
+
+      drawLineText('Arsitektur & Solusi:', MARGIN_X, y, {
+        font: fonts.sansBold,
+        size: 8.2,
+        color: COLOR_MUTED,
+      });
+      y -= 10.5;
+      for (const line of solutionLines) {
+        drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.5, color: COLOR_INK });
+        y -= 11.2;
+      }
+    } else {
+      for (const line of compactLines) {
+        drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.5, color: COLOR_INK });
+        y -= 11.2;
+      }
     }
+
     for (const line of archLines) {
       drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.2, color: COLOR_SECONDARY });
-      y -= 10.8;
+      y -= 10.2;
     }
     for (const line of stackLines) {
       drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.2, color: COLOR_SECONDARY });
-      y -= 10.8;
+      y -= 10.2;
     }
     for (const line of repoLines) {
       drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8, color: COLOR_MUTED });
-      y -= 10.5;
+      y -= 9.8;
     }
 
-    if (idx < projects.length - 1) {
-      y -= 3;
+    if (idx < projects.length - 1 && !(layout === 'detailed' && idx === 1)) {
+      y -= 2.5;
       drawRule(y, 0.4, COLOR_RULE);
-      y -= 10;
+      y -= layout === 'detailed' ? 9 : 7;
     } else {
-      y -= 4;
+      y -= 3;
     }
   });
 
@@ -377,17 +440,28 @@ async function main() {
     readFile(path.join(rootDir, 'src', 'data', 'certifications.json'), 'utf8'),
   ]);
 
-  const { pdfBytes } = await buildCvPdfBytes({
-    profile: JSON.parse(profileRaw),
-    projects: JSON.parse(projectsRaw),
-    certifications: JSON.parse(certsRaw),
-  });
+  const profile = JSON.parse(profileRaw);
+  const projects = JSON.parse(projectsRaw);
+  const certifications = JSON.parse(certsRaw);
+
+  const [resCompact, resDetailed] = await Promise.all([
+    buildCvPdfBytes({ profile, projects, certifications, layout: 'compact' }),
+    buildCvPdfBytes({ profile, projects, certifications, layout: 'detailed' }),
+  ]);
 
   const publicDir = path.join(rootDir, 'public');
   await mkdir(publicDir, { recursive: true });
-  const outPath = path.join(publicDir, 'CV_Jovanka_Surya_Dilla_IT.pdf');
-  await writeFile(outPath, pdfBytes);
-  console.log(`Generated ${path.relative(rootDir, outPath)} (${pdfBytes.byteLength} bytes)`);
+
+  await Promise.all([
+    writeFile(path.join(publicDir, 'CV_Jovanka_Surya_Dilla_IT.pdf'), resCompact.pdfBytes),
+    writeFile(path.join(publicDir, 'CV_Jovanka_Surya_Dilla_IT_1Halaman.pdf'), resCompact.pdfBytes),
+    writeFile(path.join(publicDir, 'CV_Jovanka_Surya_Dilla_IT_2Halaman.pdf'), resDetailed.pdfBytes),
+  ]);
+
+  console.log(`Generated:`);
+  console.log(`- public/CV_Jovanka_Surya_Dilla_IT.pdf (Opsi Default 1 Halaman: ${resCompact.pdfBytes.byteLength} bytes)`);
+  console.log(`- public/CV_Jovanka_Surya_Dilla_IT_1Halaman.pdf (Opsi 1 Halaman: ${resCompact.pdfBytes.byteLength} bytes)`);
+  console.log(`- public/CV_Jovanka_Surya_Dilla_IT_2Halaman.pdf (Opsi 2 Halaman: ${resDetailed.pdfBytes.byteLength} bytes)`);
 }
 
 const isDirectRun =
