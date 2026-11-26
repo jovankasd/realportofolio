@@ -195,8 +195,9 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(handleResize);
         resizeObserver.observe(container);
+      } else {
+        window.addEventListener('resize', handleResize);
       }
-      window.addEventListener('resize', handleResize);
 
       const tick = () => {
         if (isReduced || !renderer || !scene || !camera) return;

@@ -4,36 +4,15 @@ import { Link } from 'react-router-dom';
 import { ArchitectureFlowSvg } from '../components/ArchitectureFlowSvg';
 import { FooterSection } from '../components/FooterSection';
 import { Navbar } from '../components/Navbar';
-import certificationsRaw from '../data/certifications.json';
-import profileRaw from '../data/profile.json';
-import projectsRaw from '../data/projects.json';
-import {
-  type Certification,
-  type ProfileData,
-  type Project,
-  validateCertifications,
-  validateProfile,
-  validateProjects,
-} from '../schemas/content';
+import { certificationsData, profileData, projectsData } from '../schemas/content';
 import { isSafeHttpsUrl } from '../services/githubCms';
-
-const defaultProfile = validateProfile(profileRaw);
-const defaultProjects = validateProjects(projectsRaw);
-const defaultCertifications = validateCertifications(certificationsRaw);
 
 type VisibilityFilter = 'all' | 'public' | 'private';
 
-export interface ProjectsArchivePageProps {
-  profile?: ProfileData;
-  projects?: Project[];
-  certifications?: Certification[];
-}
-
-export function ProjectsArchivePage({
-  profile = defaultProfile,
-  projects = defaultProjects,
-  certifications = defaultCertifications,
-}: ProjectsArchivePageProps) {
+export function ProjectsArchivePage() {
+  const profile = profileData;
+  const projects = projectsData;
+  const certifications = certificationsData;
   const [filter, setFilter] = useState<VisibilityFilter>('all');
 
   const filteredProjects = projects.filter((project) => {

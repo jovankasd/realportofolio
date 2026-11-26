@@ -1,10 +1,14 @@
 import { z } from 'zod';
+import certificationsRaw from '../data/certifications.json';
+import profileRaw from '../data/profile.json';
+import projectsRaw from '../data/projects.json';
 
 const FORBIDDEN_COPY_PATTERNS = [
   /Cikini/i,
   /Rp\s*0/i,
   /hemat biaya/i,
   /wa\.me/i,
+  /(?:\+62|62|0)[\s-]*8\d[\d\s-]{7,13}/,
 ];
 
 function containsForbiddenCopy(value: unknown): boolean {
@@ -21,6 +25,26 @@ function containsForbiddenCopy(value: unknown): boolean {
 }
 
 const nonEmptyString = z.string().trim().min(1);
+
+const safeHttpsUrl = z
+  .string()
+  .trim()
+  .url('URL tidak valid')
+  .refine((val) => {
+    try {
+      return new URL(val).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'URL wajib menggunakan protokol https://');
+
+const safePublicPath = z
+  .string()
+  .trim()
+  .refine(
+    (p) => !p.includes('..') && /^\/[A-Za-z0-9/_.-]+$/.test(p),
+    'Path aset publik wajib diawali "/" tanpa ".."',
+  );
 
 export const ArchitectureNodeSchema = z.object({
   step: nonEmptyString,
@@ -51,7 +75,7 @@ export const ProjectSchema = z
     stack: z.array(nonEmptyString).min(1),
     isFeatured: z.boolean(),
     isPrivate: z.boolean(),
-    repoUrl: z.string().url().nullable(),
+    repoUrl: safeHttpsUrl.nullable(),
     demoNote: nonEmptyString,
     cardTheme: z.enum(['carbon', 'white', 'graphite', 'mist']),
     accentColor: z.enum(['indigo', 'emerald']),
@@ -88,27 +112,40 @@ export const ProjectsArraySchema = z
     message: 'Slug proyek tidak boleh duplikat',
   });
 
-export const CertificationSchema = z.object({
-  id: nonEmptyString,
-  title: nonEmptyString,
-  issuer: nonEmptyString,
-  issuedAt: nonEmptyString,
-  credentialId: nonEmptyString.optional(),
-  verifyUrl: z.string().url().nullable().optional(),
-  imagePath: z
-    .string()
-    .trim()
-    .refine(
-      (path) =>
-        !path.includes('..') &&
-        /^\/credentials\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g|webp)$/i.test(path),
-      'imagePath wajib berada di /credentials/ dan berekstensi .png, .jpg, .jpeg, atau .webp',
-    ),
-});
+export const CertificationSchema = z
+  .object({
+    id: nonEmptyString,
+    title: nonEmptyString,
+    issuer: nonEmptyString,
+    issuedAt: nonEmptyString,
+    credentialId: nonEmptyString.optional(),
+    verifyUrl: safeHttpsUrl.nullable().optional(),
+    imagePath: z
+      .string()
+      .trim()
+      .refine(
+        (path) =>
+          !path.includes('..') &&
+          /^\/credentials\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g|webp)$/i.test(path),
+        'imagePath wajib berada di /credentials/ dan berekstensi .png, .jpg, .jpeg, atau .webp',
+      ),
+  })
+  .superRefine((cert, ctx) => {
+    if (containsForbiddenCopy(cert)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Konten sertifikasi mengandung frasa atau data privasi terlarang',
+      });
+    }
+  });
 
 export type Certification = z.infer<typeof CertificationSchema>;
 
-export const CertificationsArraySchema = z.array(CertificationSchema);
+export const CertificationsArraySchema = z
+  .array(CertificationSchema)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: 'ID sertifikasi tidak boleh duplikat',
+  });
 
 export const ProfileSchema = z
   .object({
@@ -120,16 +157,16 @@ export const ProfileSchema = z
       heroEyebrow: nonEmptyString,
       locationYearTag: nonEmptyString,
       heroBio: nonEmptyString,
-      portraitPath: nonEmptyString,
-      cvPath: nonEmptyString,
+      portraitPath: safePublicPath,
+      cvPath: safePublicPath,
     }),
     contact: z.object({
       email: z.string().trim().email(),
-      githubUrl: z.string().trim().url(),
+      githubUrl: safeHttpsUrl,
       githubHandle: nonEmptyString,
       phoneDisplay: z.literal('+62 8XX-XXXX-XXXX'),
       phoneNote: nonEmptyString,
-      location: nonEmptyString,
+      location: z.literal('Tangerang Selatan, Indonesia'),
     }),
     heroMetrics: z
       .array(
@@ -145,8 +182,6 @@ export const ProfileSchema = z
           step: nonEmptyString,
           title: nonEmptyString,
           description: nonEmptyString,
-          mobileTitle: nonEmptyString,
-          mobileDescription: nonEmptyString,
         }),
       )
       .length(4),
@@ -225,3 +260,7 @@ export function validateCertifications(data: unknown): Certification[] {
 export function validateProfile(data: unknown): ProfileData {
   return ProfileSchema.parse(data);
 }
+
+export const profileData = validateProfile(profileRaw);
+export const projectsData = validateProjects(projectsRaw);
+export const certificationsData = validateCertifications(certificationsRaw);

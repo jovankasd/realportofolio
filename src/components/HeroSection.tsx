@@ -14,19 +14,19 @@ export interface HeroSectionProps {
 const ORBIT_CARD_LAYOUT = [
   {
     accentClass: 'text-cobalt',
-    positionClass: 'lg:absolute lg:left-[14%] xl:left-[19%] lg:top-[22%] lg:w-[252px] lg:-rotate-[5deg]',
+    positionClass: 'lg:absolute lg:left-[4%] xl:left-[15%] lg:top-[17%] lg:w-[248px] lg:-rotate-[4deg]',
   },
   {
     accentClass: 'text-slate-700',
-    positionClass: 'lg:absolute lg:right-[11%] xl:right-[18%] lg:top-[23%] lg:w-[240px] lg:rotate-[5deg]',
+    positionClass: 'lg:absolute lg:right-[4%] xl:right-[16%] lg:top-[18%] lg:w-[240px] lg:rotate-[4deg]',
   },
   {
     accentClass: 'text-emerald-700',
-    positionClass: 'lg:absolute lg:left-[19%] xl:left-[24%] lg:top-[56%] lg:w-[246px] lg:-rotate-[3deg]',
+    positionClass: 'lg:absolute lg:left-[6%] xl:left-[25%] lg:top-[36%] xl:top-[52%] lg:w-[244px] lg:-rotate-[3deg]',
   },
   {
     accentClass: 'text-ink',
-    positionClass: 'lg:absolute lg:right-[13%] xl:right-[19%] lg:top-[57%] lg:w-[236px] lg:rotate-[4deg]',
+    positionClass: 'lg:absolute lg:right-[5%] xl:right-[17%] lg:top-[53%] lg:w-[238px] lg:rotate-[3deg]',
   },
 ] as const;
 
@@ -84,7 +84,7 @@ export function HeroSection({ profile, projectCount, hasCertifications }: HeroSe
 
         <div
           aria-hidden="true"
-          className="absolute right-[6%] top-[30%] z-20 hidden h-[120px] w-[120px] flex-col items-center justify-center rounded-full border border-line-light bg-white xl:flex"
+          className="absolute right-[4.5%] top-[35%] z-20 hidden h-[120px] w-[120px] flex-col items-center justify-center rounded-full border border-line-light bg-white xl:flex"
         >
           <svg
             viewBox="0 0 120 120"
@@ -127,14 +127,13 @@ export function HeroSection({ profile, projectCount, hasCertifications }: HeroSe
 
         <ul
           aria-label="Empat peran orkestrasi agen AI"
-          className="relative z-30 mt-5 grid grid-cols-1 gap-3 [perspective:1000px] sm:grid-cols-2 lg:pointer-events-none lg:static lg:mt-0 lg:block"
+          className="relative z-30 mt-5 grid grid-cols-1 gap-3 [perspective:1000px] sm:grid-cols-2 lg:pointer-events-none lg:absolute lg:inset-0 lg:mt-0 lg:block"
         >
           {profile.orbitCards.map((card, index) => {
             const layout = ORBIT_CARD_LAYOUT[index] ?? ORBIT_CARD_LAYOUT[0];
             return (
               <li
                 key={card.step}
-                data-hero-orbit
                 data-hero-animate
                 className={`rounded-[14px] border border-line-light bg-white px-4 py-3.5 shadow-[0_16px_32px_rgba(9,9,11,0.09)] motion-safe:transition-transform motion-safe:duration-300 lg:pointer-events-auto lg:hover:-translate-y-1 lg:hover:rotate-0 ${layout.positionClass}`}
               >

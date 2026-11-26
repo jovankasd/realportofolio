@@ -200,5 +200,13 @@ describe('GitHubCmsClient Contents API operations & error mapping', () => {
     await expect(
       client.commitJsonFile('../secrets.json', {}, 'bad path'),
     ).rejects.toThrow(/path|tidak valid/i);
+
+    await expect(
+      client.commitJsonFile('package.json', {}, 'disallowed json path'),
+    ).rejects.toThrow(/tidak diizinkan/i);
+
+    await expect(
+      client.uploadCertificateImage('spoof.png', encodeUtf8Base64('<svg onload="alert(1)"></svg>')),
+    ).rejects.toThrow(/PNG, JPG, atau WebP/i);
   });
 });

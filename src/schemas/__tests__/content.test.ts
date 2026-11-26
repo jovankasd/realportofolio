@@ -17,7 +17,6 @@ describe('Content Schemas & Source Truth Guardrails', () => {
     expect(projects[0].architectureNodes).toHaveLength(4);
     for (const p of projects) {
       expect(p.roleHighlight).toBe('PERAN · SOLO DEVELOPER');
-      expect(p.architectureNodes.length).toBeGreaterThanOrEqual(2);
       expect(p.architectureNodes.length).toBeLessThanOrEqual(5);
       expect(p.architectureNodes.length).toBeGreaterThanOrEqual(3);
       expect(
@@ -58,9 +57,12 @@ describe('Content Schemas & Source Truth Guardrails', () => {
     ).toThrow();
 
     expect(() => validateProjects([sample, { ...sample, number: '02' }])).toThrow();
+    expect(() =>
+      validateProjects([{ ...publicSample, repoUrl: 'javascript:alert(1)' }]),
+    ).toThrow(/https/i);
   });
 
-  it('starts with an empty certifications array and enforces strict imagePath validation', () => {
+  it('starts with an empty certifications array and enforces strict imagePath, https URL, and unique ID validation', () => {
     const certs = validateCertifications(certificationsRaw);
     expect(certs).toEqual([]);
 
@@ -75,6 +77,26 @@ describe('Content Schemas & Source Truth Guardrails', () => {
         },
       ]),
     ).toHaveLength(1);
+
+    expect(() =>
+      validateCertifications([
+        { id: 'c1', title: 'Cert 1', issuer: 'Org', issuedAt: '2026', imagePath: '/credentials/a.png' },
+        { id: 'c1', title: 'Cert 2', issuer: 'Org', issuedAt: '2026', imagePath: '/credentials/b.png' },
+      ]),
+    ).toThrow(/duplikat/i);
+
+    expect(() =>
+      validateCertifications([
+        {
+          id: 'c1',
+          title: 'Cert',
+          issuer: 'Org',
+          issuedAt: '2026',
+          verifyUrl: 'javascript:alert(1)',
+          imagePath: '/credentials/a.png',
+        },
+      ]),
+    ).toThrow(/https/i);
 
     for (const badPath of [
       '/credentials/file.exe',

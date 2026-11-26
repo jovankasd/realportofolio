@@ -5,33 +5,9 @@ import { FooterSection } from '../components/FooterSection';
 import { HeroSection } from '../components/HeroSection';
 import { ProcessAndProfileSection } from '../components/ProcessAndProfileSection';
 import { SelectedWorksSection } from '../components/SelectedWorksSection';
-import certificationsRaw from '../data/certifications.json';
-import profileRaw from '../data/profile.json';
-import projectsRaw from '../data/projects.json';
-import {
-  type Certification,
-  type ProfileData,
-  type Project,
-  validateCertifications,
-  validateProfile,
-  validateProjects,
-} from '../schemas/content';
+import { certificationsData, profileData, projectsData } from '../schemas/content';
 
-const defaultProfile = validateProfile(profileRaw);
-const defaultProjects = validateProjects(projectsRaw);
-const defaultCertifications = validateCertifications(certificationsRaw);
-
-export interface HomePageProps {
-  profile?: ProfileData;
-  projects?: Project[];
-  certifications?: Certification[];
-}
-
-export function HomePage({
-  profile = defaultProfile,
-  projects = defaultProjects,
-  certifications = defaultCertifications,
-}: HomePageProps) {
+export function HomePage() {
   const location = useLocation();
 
   useEffect(() => {
@@ -39,7 +15,11 @@ export function HomePage({
     const id = location.hash.slice(1);
     const target = document.getElementById(id);
     if (target && typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ behavior: 'smooth' });
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
     }
   }, [location.hash]);
 
@@ -47,15 +27,18 @@ export function HomePage({
     <div className="min-h-screen bg-porcelain text-ink">
       <main>
         <HeroSection
-          profile={profile}
-          projectCount={projects.length}
-          hasCertifications={certifications.length > 0}
+          profile={profileData}
+          projectCount={projectsData.length}
+          hasCertifications={certificationsData.length > 0}
         />
-        <SelectedWorksSection projects={projects} />
-        <ProcessAndProfileSection profile={profile} certificationCount={certifications.length} />
-        <CertificationsSection certifications={certifications} />
+        <SelectedWorksSection projects={projectsData} />
+        <ProcessAndProfileSection
+          profile={profileData}
+          certificationCount={certificationsData.length}
+        />
+        <CertificationsSection certifications={certificationsData} />
       </main>
-      <FooterSection profile={profile} />
+      <FooterSection profile={profileData} />
     </div>
   );
 }

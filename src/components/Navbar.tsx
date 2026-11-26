@@ -45,6 +45,17 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
 
   const closeMenu = () => setIsOpen(false);
 
+  const renderHashAnchor = (hash: string, label: string, className: string, onClick?: () => void) =>
+    isHome ? (
+      <a key={hash} href={hash} onClick={onClick} className={className}>
+        {label}
+      </a>
+    ) : (
+      <Link key={hash} to={`/${hash}`} onClick={onClick} className={className}>
+        {label}
+      </Link>
+    );
+
   const renderNavLink = (item: NavItem, index: number, mobile = false) => {
     const baseClass = mobile
       ? 'flex min-h-[44px] items-center rounded-xl px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt'
@@ -54,29 +65,7 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
             : 'font-medium text-ink-secondary hover:text-ink'
         }`;
 
-    if (isHome) {
-      return (
-        <a
-          key={item.hash}
-          href={item.hash}
-          onClick={mobile ? closeMenu : undefined}
-          className={baseClass}
-        >
-          {item.label}
-        </a>
-      );
-    }
-
-    return (
-      <Link
-        key={item.hash}
-        to={`/${item.hash}`}
-        onClick={mobile ? closeMenu : undefined}
-        className={baseClass}
-      >
-        {item.label}
-      </Link>
-    );
+    return renderHashAnchor(item.hash, item.label, baseClass, mobile ? closeMenu : undefined);
   };
 
   const contactClass =
@@ -97,15 +86,7 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
         </div>
 
         <div className="hidden md:block">
-          {isHome ? (
-            <a href="#kontak" className={contactClass}>
-              Hubungi
-            </a>
-          ) : (
-            <Link to="/#kontak" className={contactClass}>
-              Hubungi
-            </Link>
-          )}
+          {renderHashAnchor('#kontak', 'Hubungi', contactClass)}
         </div>
 
         <button
@@ -133,22 +114,11 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item, index) => renderNavLink(item, index, true))}
-            {isHome ? (
-              <a
-                href="#kontak"
-                onClick={closeMenu}
-                className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-              >
-                Hubungi
-              </a>
-            ) : (
-              <Link
-                to="/#kontak"
-                onClick={closeMenu}
-                className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-              >
-                Hubungi
-              </Link>
+            {renderHashAnchor(
+              '#kontak',
+              'Hubungi',
+              'mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt',
+              closeMenu,
             )}
           </div>
         </div>

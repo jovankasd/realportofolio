@@ -1,5 +1,5 @@
 export const PAT_STORAGE_KEY = 'realportofolio_gh_pat';
-export const MAX_CERT_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_CERT_IMAGE_BYTES = 2 * 1024 * 1024;
 
 const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
   'image/png': 'png',
@@ -7,12 +7,18 @@ const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
   'image/webp': 'webp',
 };
 
+const ALLOWED_JSON_PATHS = new Set([
+  'src/data/projects.json',
+  'src/data/certifications.json',
+  'src/data/profile.json',
+]);
+
 const ALLOWED_IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
 const SAFE_REPO_PART_RE = /^[A-Za-z0-9_.-]+$/;
 const SAFE_BRANCH_RE = /^[A-Za-z0-9._/-]+$/;
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
 
-export type GitHubCmsErrorCode =
+type GitHubCmsErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'CONFLICT'
@@ -21,7 +27,7 @@ export type GitHubCmsErrorCode =
   | 'NETWORK'
   | 'API_ERROR';
 
-export class GitHubCmsError extends Error {
+class GitHubCmsError extends Error {
   readonly status?: number;
   readonly code: GitHubCmsErrorCode;
 
@@ -33,7 +39,7 @@ export class GitHubCmsError extends Error {
   }
 }
 
-export interface GitHubCmsConfig {
+interface GitHubCmsConfig {
   token: string;
   owner: string;
   repo: string;
@@ -41,7 +47,7 @@ export interface GitHubCmsConfig {
   fetchImpl?: typeof fetch;
 }
 
-export interface CertificateFileInput {
+interface CertificateFileInput {
   name: string;
   type: string;
   size: number;
@@ -84,7 +90,7 @@ export function clearStoredPat(storage?: Storage): void {
   }
 }
 
-export function encodeBytesBase64(bytes: Uint8Array): string {
+function encodeBytesBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
   for (let offset = 0; offset < bytes.length; offset += chunkSize) {
@@ -94,18 +100,45 @@ export function encodeBytesBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function encodeUtf8Base64(text: string): string {
-  return encodeBytesBase64(new TextEncoder().encode(text));
-}
-
-export function decodeUtf8Base64(b64: string): string {
-  const clean = b64.replace(/\s+/g, '');
+function decodeBase64Bytes(b64: string): Uint8Array {
+  const clean = b64.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
   const binary = atob(clean);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+
+function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return true;
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return true;
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function encodeUtf8Base64(text: string): string {
+  return encodeBytesBase64(new TextEncoder().encode(text));
+}
+
+export function decodeUtf8Base64(b64: string): string {
+  return new TextDecoder().decode(decodeBase64Bytes(b64));
 }
 
 export async function readFileAsBase64(file: Blob): Promise<string> {
@@ -157,8 +190,9 @@ export function validateCertificateImageFile(file: CertificateFileInput): { safe
   const normalizedStem = rawStem
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, 80);
+    .replace(/\.{2,}/g, '.')
+    .slice(0, 80)
+    .replace(/^[-.]+|[-.]+$/g, '');
 
   const safeStem = normalizedStem || 'sertifikat';
   return { safeFileName: `${safeStem}.${canonicalExt}` };
@@ -190,6 +224,15 @@ function encodeSafeRepoPath(path: string): string {
   }
 
   return segments.map(encodeURIComponent).join('/');
+}
+
+function assertAllowedJsonPath(path: string): string {
+  const trimmed = path.trim();
+  encodeSafeRepoPath(trimmed);
+  if (!ALLOWED_JSON_PATHS.has(trimmed)) {
+    throw new GitHubCmsError('Path berkas data JSON tidak diizinkan.', { code: 'VALIDATION' });
+  }
+  return trimmed;
 }
 
 function mapHttpError(status: number): GitHubCmsError {
@@ -278,7 +321,7 @@ export class GitHubCmsClient {
     }
   }
 
-  async verifyConnection(): Promise<{ login: string; repoFullName: string; defaultBranch: string }> {
+  async verifyConnection(): Promise<{ login: string; repoFullName: string }> {
     const userRes = await this.request('https://api.github.com/user', {
       method: 'GET',
       headers: this.headers,
@@ -303,10 +346,36 @@ export class GitHubCmsClient {
     const repoData = await parseJsonRecord(repoRes);
     const repoFullName =
       typeof repoData.full_name === 'string' ? repoData.full_name : `${this.owner}/${this.repo}`;
-    const defaultBranch =
-      typeof repoData.default_branch === 'string' ? repoData.default_branch : this.branch;
 
-    return { login, repoFullName, defaultBranch };
+    return { login, repoFullName };
+  }
+
+  async getJsonFile<T = unknown>(path: string): Promise<{ data: T; sha: string } | null> {
+    const safePath = assertAllowedJsonPath(path);
+    const encodedPath = encodeSafeRepoPath(safePath);
+    const url = `https://api.github.com/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}/contents/${encodedPath}?ref=${encodeURIComponent(this.branch)}`;
+
+    const res = await this.request(url, {
+      method: 'GET',
+      headers: this.headers,
+    });
+
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      throw mapHttpError(res.status);
+    }
+
+    const record = await parseJsonRecord(res);
+    const sha = typeof record.sha === 'string' ? record.sha : '';
+    const content = typeof record.content === 'string' ? record.content : '';
+    if (!sha || !content) {
+      return null;
+    }
+
+    const decoded = decodeUtf8Base64(content);
+    return { data: JSON.parse(decoded) as T, sha };
   }
 
   private async fetchFileSha(repoPath: string): Promise<string | null> {
@@ -333,9 +402,10 @@ export class GitHubCmsClient {
     repoPath: string,
     base64Content: string,
     message: string,
-  ): Promise<{ sha: string; commitUrl?: string }> {
+    expectedSha?: string,
+  ): Promise<{ sha: string }> {
     const encodedPath = encodeSafeRepoPath(repoPath);
-    const sha = await this.fetchFileSha(repoPath);
+    const sha = expectedSha !== undefined ? expectedSha : await this.fetchFileSha(repoPath);
 
     const url = `https://api.github.com/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}/contents/${encodedPath}`;
     const payload: Record<string, string> = {
@@ -365,14 +435,9 @@ export class GitHubCmsClient {
       result.content && typeof result.content === 'object'
         ? (result.content as Record<string, unknown>)
         : null;
-    const commitObj =
-      result.commit && typeof result.commit === 'object'
-        ? (result.commit as Record<string, unknown>)
-        : null;
 
     return {
       sha: typeof contentObj?.sha === 'string' ? contentObj.sha : sha ?? '',
-      commitUrl: typeof commitObj?.html_url === 'string' ? commitObj.html_url : undefined,
     };
   }
 
@@ -380,10 +445,12 @@ export class GitHubCmsClient {
     path: string,
     data: unknown,
     message: string,
-  ): Promise<{ sha: string; commitUrl?: string }> {
+    expectedSha?: string,
+  ): Promise<{ sha: string }> {
+    const safePath = assertAllowedJsonPath(path);
     const serialized = `${JSON.stringify(data, null, 2)}\n`;
     const base64Content = encodeUtf8Base64(serialized);
-    return this.putBase64File(path, base64Content, message);
+    return this.putBase64File(safePath, base64Content, message, expectedSha);
   }
 
   async uploadCertificateImage(
@@ -400,6 +467,25 @@ export class GitHubCmsClient {
       !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g|webp)$/i.test(trimmed)
     ) {
       throw new GitHubCmsError('Nama file sertifikat tidak valid untuk diunggah.', {
+        code: 'VALIDATION',
+      });
+    }
+
+    let decodedBytes: Uint8Array;
+    try {
+      decodedBytes = decodeBase64Bytes(base64Content);
+    } catch {
+      throw new GitHubCmsError('Konten gambar Base64 tidak valid.', { code: 'VALIDATION' });
+    }
+
+    if (decodedBytes.byteLength <= 0 || decodedBytes.byteLength > MAX_CERT_IMAGE_BYTES) {
+      throw new GitHubCmsError('Ukuran file gambar sertifikat maksimal 2 MB.', {
+        code: 'VALIDATION',
+      });
+    }
+
+    if (!hasValidImageMagicBytes(decodedBytes)) {
+      throw new GitHubCmsError('Isi berkas bukan gambar PNG, JPG, atau WebP yang valid.', {
         code: 'VALIDATION',
       });
     }

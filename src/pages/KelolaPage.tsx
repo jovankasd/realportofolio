@@ -1,16 +1,13 @@
-import { ArrowDown, ArrowLeft, ArrowUp, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, LogOut, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import certificationsRaw from '../data/certifications.json';
-import projectsRaw from '../data/projects.json';
 import {
-  type ArchitectureNode,
   type Certification,
   CertificationsArraySchema,
+  certificationsData,
   type Project,
   ProjectsArraySchema,
-  validateCertifications,
-  validateProjects,
+  projectsData,
 } from '../schemas/content';
 import {
   clearStoredPat,
@@ -24,38 +21,16 @@ import {
 
 type ActiveTab = 'projects' | 'certifications';
 
-interface ProjectDraft {
-  slug: string;
-  number: string;
-  title: string;
-  subtitle: string;
-  category: string;
-  roleHighlight: string;
-  roleProof: string;
-  summary: string;
-  problem: string;
-  solution: string;
-  roleAndStack: string;
-  accessAndDemo: string;
+type ProjectDraft = Omit<Project, 'stack' | 'repoUrl' | 'roleProof'> & {
   stackText: string;
-  isFeatured: boolean;
-  isPrivate: boolean;
   repoUrl: string;
-  demoNote: string;
-  cardTheme: Project['cardTheme'];
-  accentColor: Project['accentColor'];
-  architectureNodes: ArchitectureNode[];
-}
+  roleProof: string;
+};
 
-interface CertDraft {
-  id: string;
-  title: string;
-  issuer: string;
-  issuedAt: string;
+type CertDraft = Omit<Certification, 'credentialId' | 'verifyUrl'> & {
   credentialId: string;
   verifyUrl: string;
-  imagePath: string;
-}
+};
 
 function createEmptyProjectDraft(nextCount: number): ProjectDraft {
   return {
@@ -144,20 +119,19 @@ export function KelolaPage() {
   const [connectedUser, setConnectedUser] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('projects');
-  const [projects, setProjects] = useState<Project[]>(() => validateProjects(projectsRaw));
-  const [certifications, setCertifications] = useState<Certification[]>(() =>
-    validateCertifications(certificationsRaw),
-  );
+  const [projects, setProjects] = useState<Project[]>(() => projectsData);
+  const [projectsSha, setProjectsSha] = useState<string | undefined>(undefined);
+  const [certifications, setCertifications] = useState<Certification[]>(() => certificationsData);
+  const [certificationsSha, setCertificationsSha] = useState<string | undefined>(undefined);
 
   const [editingProjectSlug, setEditingProjectSlug] = useState<string | null>(null);
   const [projectDraft, setProjectDraft] = useState<ProjectDraft>(() =>
-    createEmptyProjectDraft(projectsRaw.length + 1),
+    createEmptyProjectDraft(projectsData.length + 1),
   );
 
   const [editingCertId, setEditingCertId] = useState<string | null>(null);
   const [certDraft, setCertDraft] = useState<CertDraft>(() => createEmptyCertDraft());
-  const [selectedCertFile, setSelectedCertFile] = useState<File | null>(null);
-  const [validatedCertFileName, setValidatedCertFileName] = useState<string | null>(null);
+  const [certUpload, setCertUpload] = useState<{ file: File; safeFileName: string } | null>(null);
 
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -186,13 +160,56 @@ export function KelolaPage() {
     };
   }, []);
 
-  const createClient = (token: string) =>
-    new GitHubCmsClient({
-      token,
-      owner,
-      repo,
-      branch,
+  const createClient = useCallback(
+    (token: string) =>
+      new GitHubCmsClient({
+        token,
+        owner,
+        repo,
+        branch,
+      }),
+    [owner, repo, branch],
+  );
+
+  const syncRemoteData = useCallback(async (client: GitHubCmsClient) => {
+    const [remoteProjects, remoteCerts] = await Promise.all([
+      client.getJsonFile('src/data/projects.json'),
+      client.getJsonFile('src/data/certifications.json'),
+    ]);
+
+    if (remoteProjects) {
+      const parsedProjects = ProjectsArraySchema.safeParse(remoteProjects.data);
+      if (parsedProjects.success) {
+        setProjects(parsedProjects.data);
+        setProjectsSha(remoteProjects.sha);
+        setProjectDraft((prev) =>
+          prev.slug ? prev : createEmptyProjectDraft(parsedProjects.data.length + 1),
+        );
+      }
+    }
+
+    if (remoteCerts) {
+      const parsedCerts = CertificationsArraySchema.safeParse(remoteCerts.data);
+      if (parsedCerts.success) {
+        setCertifications(parsedCerts.data);
+        setCertificationsSha(remoteCerts.sha);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeToken || connectedUser) return;
+    let cancelled = false;
+    const client = createClient(activeToken);
+    syncRemoteData(client).catch(() => {
+      if (!cancelled) {
+        // Keep bundled fallback when offline or unmocked on initial session restore.
+      }
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeToken, connectedUser, createClient, syncRemoteData]);
 
   const handleConnect = async (event: FormEvent) => {
     event.preventDefault();
@@ -203,6 +220,7 @@ export function KelolaPage() {
     try {
       const client = createClient(tokenInput);
       const info = await client.verifyConnection();
+      await syncRemoteData(client);
       saveStoredPat(tokenInput);
       setActiveToken(tokenInput.trim());
       setConnectedUser(info.login);
@@ -214,11 +232,28 @@ export function KelolaPage() {
     }
   };
 
+  const handleManualSync = async () => {
+    if (!activeToken) return;
+    setIsBusy(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await syncRemoteData(createClient(activeToken));
+      setSuccessMessage('Data terbaru berhasil disinkronkan dari GitHub.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Gagal memuat data terbaru dari GitHub.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const handleLogout = () => {
     clearStoredPat();
     setActiveToken(null);
     setTokenInput('');
     setConnectedUser(null);
+    setProjectsSha(undefined);
+    setCertificationsSha(undefined);
     setErrorMessage(null);
     setSuccessMessage(null);
   };
@@ -230,8 +265,14 @@ export function KelolaPage() {
     setSuccessMessage(null);
     try {
       const client = createClient(activeToken);
-      await client.commitJsonFile('src/data/projects.json', nextProjects, commitMessage);
+      const result = await client.commitJsonFile(
+        'src/data/projects.json',
+        nextProjects,
+        commitMessage,
+        projectsSha,
+      );
       setProjects(nextProjects);
+      setProjectsSha(result.sha);
       setEditingProjectSlug(null);
       setProjectDraft(createEmptyProjectDraft(nextProjects.length + 1));
       setSuccessMessage('src/data/projects.json berhasil dipublikasikan ke GitHub.');
@@ -325,8 +366,7 @@ export function KelolaPage() {
 
   const handleCertFileChange = (file: File | null) => {
     setErrorMessage(null);
-    setSelectedCertFile(null);
-    setValidatedCertFileName(null);
+    setCertUpload(null);
     if (!file) return;
 
     try {
@@ -335,8 +375,7 @@ export function KelolaPage() {
         type: file.type,
         size: file.size,
       });
-      setSelectedCertFile(file);
-      setValidatedCertFileName(safeFileName);
+      setCertUpload({ file, safeFileName });
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'File gambar sertifikat tidak valid.');
     }
@@ -354,23 +393,32 @@ export function KelolaPage() {
       return;
     }
 
-    if (!selectedCertFile && !certDraft.imagePath.trim()) {
+    if (!certUpload && !certDraft.imagePath.trim()) {
       setErrorMessage('Validasi gagal: Pilih file gambar sertifikat (PNG, JPG, atau WebP).');
       return;
     }
 
-    const expectedImagePath =
-      selectedCertFile && validatedCertFileName
-        ? `/credentials/${validatedCertFileName}`
-        : certDraft.imagePath.trim();
-
-    const generatedId =
+    const baseId =
       certDraft.id.trim() ||
       `cert-${certDraft.title
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')}-${certDraft.issuedAt.trim() || '2026'}`;
+
+    const existingIds = new Set(
+      certifications.filter((item) => item.id !== editingCertId).map((item) => item.id),
+    );
+    let generatedId = baseId;
+    let suffix = 2;
+    while (existingIds.has(generatedId)) {
+      generatedId = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+
+    const expectedImagePath = certUpload
+      ? `/credentials/${certUpload.safeFileName}`
+      : certDraft.imagePath.trim();
 
     const candidate: Certification = {
       id: generatedId,
@@ -399,24 +447,25 @@ export function KelolaPage() {
     try {
       const client = createClient(activeToken);
 
-      if (selectedCertFile && validatedCertFileName) {
-        const base64 = await readFileAsBase64(selectedCertFile);
-        await client.uploadCertificateImage(validatedCertFileName, base64);
+      if (certUpload) {
+        const base64 = await readFileAsBase64(certUpload.file);
+        await client.uploadCertificateImage(certUpload.safeFileName, base64);
       }
 
-      await client.commitJsonFile(
+      const result = await client.commitJsonFile(
         'src/data/certifications.json',
         parsed.data,
         editingCertId
           ? `feat(kelola): update certification ${candidate.id}`
           : `feat(kelola): add certification ${candidate.id}`,
+        certificationsSha,
       );
 
       setCertifications(parsed.data);
+      setCertificationsSha(result.sha);
       setEditingCertId(null);
       setCertDraft(createEmptyCertDraft());
-      setSelectedCertFile(null);
-      setValidatedCertFileName(null);
+      setCertUpload(null);
       setSuccessMessage('src/data/certifications.json berhasil dipublikasikan ke GitHub.');
     } catch (error) {
       setErrorMessage(
@@ -435,12 +484,14 @@ export function KelolaPage() {
     try {
       const nextCerts = certifications.filter((item) => item.id !== id);
       const client = createClient(activeToken);
-      await client.commitJsonFile(
+      const result = await client.commitJsonFile(
         'src/data/certifications.json',
         nextCerts,
         `chore(kelola): remove certification ${id}`,
+        certificationsSha,
       );
       setCertifications(nextCerts);
+      setCertificationsSha(result.sha);
       setSuccessMessage('Sertifikasi dihapus dan certifications.json diperbarui di GitHub.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Gagal menghapus sertifikasi.');
@@ -582,17 +633,30 @@ export function KelolaPage() {
                 {branch}
                 {connectedUser ? ` · @${connectedUser}` : ''}) · PAT disimpan di sessionStorage saja
               </p>
-              <span className="inline-flex items-center gap-2 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-bold text-emerald-800 sm:self-auto">
-                <span className="h-2 w-2 rounded-full bg-emerald-accent" aria-hidden="true" />
-                <span>Token Terhubung</span>
-              </span>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleManualSync}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line-light bg-surface-muted px-3.5 font-mono text-xs font-semibold text-ink hover:bg-zinc-200/70 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sinkronkan</span>
+                </button>
+                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-bold text-emerald-800">
+                  <span className="h-2 w-2 rounded-full bg-emerald-accent" aria-hidden="true" />
+                  <span>Token Terhubung</span>
+                </span>
+              </div>
             </div>
 
             <div role="tablist" aria-label="Menu pengelolaan konten" className="flex flex-wrap gap-2">
               <button
+                id="tab-projects"
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'projects'}
+                aria-controls="panel-projects"
                 onClick={() => setActiveTab('projects')}
                 className={`inline-flex min-h-[44px] items-center rounded-full border px-5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
                   activeTab === 'projects'
@@ -603,9 +667,11 @@ export function KelolaPage() {
                 Proyek Selected Works ({projects.length} Aktif)
               </button>
               <button
+                id="tab-certifications"
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'certifications'}
+                aria-controls="panel-certifications"
                 onClick={() => setActiveTab('certifications')}
                 className={`inline-flex min-h-[44px] items-center rounded-full border px-5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
                   activeTab === 'certifications'
@@ -619,7 +685,12 @@ export function KelolaPage() {
             </div>
 
             {activeTab === 'projects' ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div
+                id="panel-projects"
+                role="tabpanel"
+                aria-labelledby="tab-projects"
+                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+              >
                 <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-7">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-lg font-bold text-ink">
@@ -1059,13 +1130,33 @@ export function KelolaPage() {
                 </section>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div
+                id="panel-certifications"
+                role="tabpanel"
+                aria-labelledby="tab-certifications"
+                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+              >
                 <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-7">
-                  <h2 className="text-lg font-bold text-ink">
-                    {editingCertId
-                      ? 'Edit Sertifikasi'
-                      : 'Tambah Sertifikat Baru (Otomatis Munculkan Modul di Beranda)'}
-                  </h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold text-ink">
+                      {editingCertId
+                        ? 'Edit Sertifikasi'
+                        : 'Tambah Sertifikat Baru (Otomatis Munculkan Modul di Beranda)'}
+                    </h2>
+                    {editingCertId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCertId(null);
+                          setCertDraft(createEmptyCertDraft());
+                          setCertUpload(null);
+                        }}
+                        className="min-h-[40px] rounded-full border border-line-light px-3 text-xs font-semibold text-ink hover:bg-surface-muted"
+                      >
+                        Batal Edit
+                      </button>
+                    ) : null}
+                  </div>
 
                   <form onSubmit={handleCertSubmit} className="mt-4 space-y-4">
                     <div>
@@ -1163,9 +1254,9 @@ export function KelolaPage() {
                         onChange={(event) => handleCertFileChange(event.target.files?.[0] ?? null)}
                         className="mt-1.5 block w-full rounded-xl border border-line-light bg-surface-muted/50 px-3.5 py-2.5 text-xs text-ink"
                       />
-                      {validatedCertFileName ? (
+                      {certUpload ? (
                         <p className="mt-1.5 font-mono text-xs text-emerald-700">
-                          Siap diunggah ke /credentials/{validatedCertFileName}
+                          Siap diunggah ke /credentials/{certUpload.safeFileName}
                         </p>
                       ) : certDraft.imagePath ? (
                         <p className="mt-1.5 font-mono text-xs text-ink-secondary">
@@ -1212,8 +1303,7 @@ export function KelolaPage() {
                               onClick={() => {
                                 setEditingCertId(cert.id);
                                 setCertDraft(certToDraft(cert));
-                                setSelectedCertFile(null);
-                                setValidatedCertFileName(null);
+                                setCertUpload(null);
                               }}
                               className="inline-flex min-h-[38px] items-center rounded-full border border-line-light bg-white px-3.5 text-xs font-semibold text-ink hover:bg-surface-muted"
                             >

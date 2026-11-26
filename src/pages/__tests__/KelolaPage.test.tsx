@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAT_STORAGE_KEY } from '../../services/githubCms';
+import projectsRaw from '../../data/projects.json';
+import { encodeUtf8Base64, PAT_STORAGE_KEY } from '../../services/githubCms';
 import { KelolaPage } from '../KelolaPage';
 
 beforeEach(() => {
@@ -35,7 +36,7 @@ describe('KelolaPage', () => {
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
   });
 
-  it('connects with GitHub PAT stored only in sessionStorage, lists 4 active projects, validates Zod forms, commits updates, and clears token on logout', async () => {
+  it('connects with GitHub PAT stored only in sessionStorage, syncs live repo JSON, validates Zod forms, commits updates, and clears token on logout', async () => {
     const fetchMock = vi
       .fn()
       // verifyConnection: GET /user
@@ -50,13 +51,25 @@ describe('KelolaPage', () => {
         status: 200,
         json: async () => ({ full_name: 'jovankasd/realportofolio', default_branch: 'main' }),
       })
-      // commitJsonFile (projects): GET SHA
+      // syncRemoteData: GET src/data/projects.json
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: async () => ({ sha: 'sha-proj-1' }),
+        json: async () => ({
+          sha: 'sha-proj-1',
+          content: encodeUtf8Base64(JSON.stringify(projectsRaw)),
+        }),
       })
-      // commitJsonFile (projects): PUT
+      // syncRemoteData: GET src/data/certifications.json
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: 'sha-cert-1',
+          content: encodeUtf8Base64('[]'),
+        }),
+      })
+      // commitJsonFile (projects): PUT with synced sha-proj-1
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -74,13 +87,7 @@ describe('KelolaPage', () => {
         status: 201,
         json: async () => ({ content: { sha: 'sha-img-1' } }),
       })
-      // commitJsonFile (certifications): GET SHA
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ sha: 'sha-cert-1' }),
-      })
-      // commitJsonFile (certifications): PUT
+      // commitJsonFile (certifications): PUT with synced sha-cert-1
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -103,13 +110,12 @@ describe('KelolaPage', () => {
       expect(window.sessionStorage.getItem(PAT_STORAGE_KEY)).toBe('ghp_valid_token_123');
       expect(window.localStorage.length).toBe(0);
 
-      // Lists the 4 real active projects
       expect(screen.getByText('SPK Bansos Hibrida')).toBeInTheDocument();
       expect(screen.getByText('Dealer Pro')).toBeInTheDocument();
       expect(screen.getByText('Asisten RT 003')).toBeInTheDocument();
       expect(screen.getByText('Sentimen IndoBERT')).toBeInTheDocument();
 
-      // Test Zod validation rejection on invalid slug before calling GitHub API
+      // Test Zod validation rejection on invalid slug before calling PUT on GitHub API
       fireEvent.change(screen.getByLabelText(/Slug Proyek/i), { target: { value: 'INVALID SLUG!!' } });
       fireEvent.change(screen.getByLabelText(/Judul Proyek/i), { target: { value: 'Proyek Baru' } });
       fireEvent.click(screen.getByRole('button', { name: /Simpan & Publish Proyek/i }));
@@ -117,10 +123,9 @@ describe('KelolaPage', () => {
       await waitFor(() => {
         expect(screen.getByRole('alert')).toHaveTextContent(/kebab-case|validasi/i);
       });
-      // No PUT was called yet (only 2 verifyConnection GET calls)
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // Only the 4 read-only connect+sync GET requests were fired; 0 PUT requests
+      expect(fetchMock).toHaveBeenCalledTimes(4);
 
-      // Edit existing project and submit validly
       const editButtons = screen.getAllByRole('button', { name: /^Edit$/i });
       fireEvent.click(editButtons[0]);
       fireEvent.change(screen.getByLabelText(/Ringkasan Singkat/i), {
@@ -131,13 +136,11 @@ describe('KelolaPage', () => {
       await waitFor(() => {
         expect(screen.getByText(/projects\.json berhasil dipublikasikan/i)).toBeInTheDocument();
       });
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
 
-      // Switch to Certifications tab
       fireEvent.click(screen.getByRole('tab', { name: /Sertifikasi & Kredensial/i }));
       expect(screen.getByText(/Tersembunyi Otomatis \(0 sertifikat\)/i)).toBeInTheDocument();
 
-      // Upload invalid file extension -> rejected immediately
       const fileInput = screen.getByLabelText(/Upload File Gambar Sertifikat/i);
       const badFile = new File(['<svg></svg>'], 'evil.svg', { type: 'image/svg+xml' });
       fireEvent.change(fileInput, { target: { files: [badFile] } });
@@ -145,7 +148,6 @@ describe('KelolaPage', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(/PNG, JPG, atau WebP/i);
       });
 
-      // Fill valid certification + valid PNG file -> uploads image & commits certifications.json
       const goodFile = new File([new Uint8Array([137, 80, 78, 71])], 'cert-cloud-2026.png', {
         type: 'image/png',
       });
@@ -167,7 +169,6 @@ describe('KelolaPage', () => {
       expect(screen.getByText('Associate Cloud & AI Systems')).toBeInTheDocument();
       expect(fetchMock).toHaveBeenCalledTimes(8);
 
-      // Logout button clears sessionStorage token immediately
       fireEvent.click(screen.getByRole('button', { name: /Hapus Token & Keluar/i }));
       expect(window.sessionStorage.getItem(PAT_STORAGE_KEY)).toBeNull();
       expect(screen.getByLabelText(/GitHub Personal Access Token/i)).toBeInTheDocument();
@@ -176,16 +177,48 @@ describe('KelolaPage', () => {
     }
   });
 
-  it('preserves user form draft when GitHub API returns 409 Conflict', async () => {
+  it('syncs existing remote certifications on session restore and preserves user form draft on 409 Conflict', async () => {
     window.sessionStorage.setItem(PAT_STORAGE_KEY, 'ghp_existing_session');
+    const existingRemoteCerts = [
+      {
+        id: 'cert-existing-1',
+        title: 'Sertifikat Remote Sebelumnya',
+        issuer: 'BNSP',
+        issuedAt: '2026',
+        imagePath: '/credentials/bnsp-1.png',
+      },
+    ];
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ sha: 'sha-old' }) })
+      // mount syncRemoteData: GET projects.json
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: 'sha-proj-remote',
+          content: encodeUtf8Base64(JSON.stringify(projectsRaw)),
+        }),
+      })
+      // mount syncRemoteData: GET certifications.json (already has 1 cert on GitHub!)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: 'sha-cert-remote',
+          content: encodeUtf8Base64(JSON.stringify(existingRemoteCerts)),
+        }),
+      })
+      // PUT projects.json -> 409 Conflict
       .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ message: 'conflict' }) });
 
     vi.stubGlobal('fetch', fetchMock);
     try {
       renderKelola();
+
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /1 · Aktif di Beranda/i })).toBeInTheDocument();
+      });
+
       fireEvent.click(screen.getAllByRole('button', { name: /^Edit$/i })[0]);
       const summaryInput = screen.getByLabelText(/Ringkasan Singkat/i);
       const draftSummary = 'Draf ringkasan penting yang tidak boleh hilang saat 409.';

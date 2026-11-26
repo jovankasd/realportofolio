@@ -36,30 +36,22 @@
     {
       "step": "01",
       "title": "01 · AGEN ARSITEK",
-      "description": "Arsitektur efisien & skema data aman",
-      "mobileTitle": "01 ARSITEK",
-      "mobileDescription": "Arsitektur Efisien"
+      "description": "Arsitektur efisien & skema data aman"
     },
     {
       "step": "02",
       "title": "02 · AGEN UI / UX",
-      "description": "Monokrom editorial & kontras WCAG",
-      "mobileTitle": "02 UI / UX",
-      "mobileDescription": "Monokrom WCAG"
+      "description": "Monokrom editorial & kontras WCAG"
     },
     {
       "step": "03",
       "title": "03 · AGEN ENGINEER",
-      "description": "React 19, Three.js & /kelola",
-      "mobileTitle": "03 ENGINEER",
-      "mobileDescription": "Three.js + GSAP"
+      "description": "React 19, Three.js & /kelola"
     },
     {
       "step": "04",
       "title": "04 · AGEN AUDITOR",
-      "description": "Uji Vitest & nol data fiktif",
-      "mobileTitle": "04 AUDITOR",
-      "mobileDescription": "Uji Vitest"
+      "description": "Uji Vitest & nol data fiktif"
     }
   ],
   "education": [

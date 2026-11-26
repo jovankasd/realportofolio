@@ -9,12 +9,21 @@ const MARGIN_X = 42;
 const MARGIN_TOP = 38;
 const MARGIN_BOTTOM = 44;
 const CONTENT_WIDTH = A4_WIDTH - MARGIN_X * 2;
+const DETERMINISTIC_PDF_DATE = new Date('2026-01-01T00:00:00.000Z');
 
 const COLOR_INK = rgb(0.035, 0.035, 0.043);
 const COLOR_CHARCOAL = rgb(0.16, 0.16, 0.18);
 const COLOR_SECONDARY = rgb(0.32, 0.32, 0.36);
 const COLOR_MUTED = rgb(0.45, 0.45, 0.49);
 const COLOR_RULE = rgb(0.88, 0.88, 0.90);
+
+const FORBIDDEN_CV_PATTERNS = [
+  /Cikini/i,
+  /Rp\s*0/i,
+  /hemat biaya/i,
+  /wa\.me/i,
+  /(?:\+62|62|0)[\s-]*8\d[\d\s-]{7,13}/,
+];
 
 const WIN_ANSI_PUNCT = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2026]);
 const CHAR_MAP = {
@@ -27,6 +36,8 @@ const CHAR_MAP = {
 
 const COMPACT_PROJECT_COPY = {
   'spk-bansos-jurangmangu-barat': {
+    defaultProblemPrefix: 'Seleksi penerima bantuan sosial di RT 003/RW 01',
+    defaultSolutionPrefix: 'Menerapkan prinsip SAW menentukan peringkat',
     tag: 'Sistem Pendukung Keputusan · Skripsi',
     problem:
       'Seleksi penerima bantuan sosial RT 003/RW 01 Kel. Jurangmangu Barat butuh peringkat adil dan penjelasan mudah tanpa membocorkan data warga ke AI eksternal.',
@@ -34,6 +45,8 @@ const COMPACT_PROJECT_COPY = {
       'SAW deterministik 4 desimal (filter TMS & tie-breaker 4 tingkat) di Django + narasi Gemini API berpayload anonim dengan fallback aturan lokal & ekspor PDF ReportLab.',
   },
   'projek-auto-company': {
+    defaultProblemPrefix: 'Calon pembeli mobil dan pelanggan bengkel',
+    defaultSolutionPrefix: 'Membangun monolith Laravel 11',
     tag: 'Portal Otomotif · Laravel Monolith',
     problem:
       'Calon pembeli mobil dan pelanggan bengkel sulit mengecek katalog suku cadang, booking layanan, serta memantau antrean servis secara langsung tanpa login akun.',
@@ -41,6 +54,8 @@ const COMPACT_PROJECT_COPY = {
       'Monolith Laravel 11 dengan showroom interaktif 2.5D (Swiper + GSAP), tiket publik TD-/SRV- tanpa login, penguncian stok atomik (lockForUpdate), 4 peran staf, & ADR-001 s.d. ADR-008.',
   },
   'asisten-rt-003': {
+    defaultProblemPrefix: 'Pengurus RT membutuhkan pencatatan kas iuran',
+    defaultSolutionPrefix: 'Merancang PWA mobile-first offline-first',
     tag: 'Administrasi Warga · PWA Offline-First',
     problem:
       'Pengurus RT butuh pencatatan kas iuran transparan dan penerbitan surat pengantar resmi yang cepat tanpa terbebani biaya server bulanan atau koneksi internet selalu aktif.',
@@ -48,6 +63,8 @@ const COMPACT_PROJECT_COPY = {
       'PWA mobile offline-first dengan pengisian mandiri surat pengantar lewat tautan WhatsApp (#wa= / #d=), ekspor PDF A4 resmi via jsPDF, dan Kas Pos Amplop sinkron.',
   },
   'sentiment-analysis-web': {
+    defaultProblemPrefix: 'Analisis manual atas ratusan ulasan teks',
+    defaultSolutionPrefix: 'Mengembangkan aplikasi web Flask + PyTorch',
     tag: 'Proyek Akademik AI · NLP',
     problem:
       'Evaluasi manual ratusan ulasan teks berbahasa Indonesia berjalan lambat dan tidak konsisten dalam mengenali sentimen Positif, Netral, maupun Negatif.',
@@ -55,6 +72,22 @@ const COMPACT_PROJECT_COPY = {
       'Aplikasi web NLP Flask + PyTorch memakai model IndoBERT (HuggingFace) dengan lazy loading hemat memori, filter kata kasar, tema dinamis, serta visualisasi Chart.js & Wordcloud.',
   },
 };
+
+function assertPrivacySafeInput(value) {
+  if (typeof value === 'string') {
+    if (FORBIDDEN_CV_PATTERNS.some((re) => re.test(value))) {
+      throw new Error('Data CV mengandung frasa atau informasi privasi terlarang.');
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) assertPrivacySafeInput(item);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) assertPrivacySafeInput(item);
+  }
+}
 
 function sanitizeText(value) {
   const input = String(value ?? '');
@@ -108,11 +141,31 @@ function wrapText(text, font, size, maxWidth) {
   return lines;
 }
 
+function resolveProjectCopy(project) {
+  const preset = COMPACT_PROJECT_COPY[project.slug];
+  if (
+    preset &&
+    String(project.problem ?? '').startsWith(preset.defaultProblemPrefix) &&
+    String(project.solution ?? '').startsWith(preset.defaultSolutionPrefix)
+  ) {
+    return preset;
+  }
+  return {
+    tag: project.category,
+    problem: project.problem,
+    solution: project.solution || project.summary,
+  };
+}
+
 export async function buildCvPdfBytes({ profile, projects, certifications = [] }) {
+  assertPrivacySafeInput({ profile, projects, certifications });
+
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(`CV - ${sanitizeText(profile.identity.fullName)}`);
   pdfDoc.setAuthor(sanitizeText(profile.identity.fullName));
   pdfDoc.setSubject(sanitizeText(profile.identity.roleTag));
+  pdfDoc.setCreationDate(DETERMINISTIC_PDF_DATE);
+  pdfDoc.setModificationDate(DETERMINISTIC_PDF_DATE);
 
   const fonts = {
     serifBold: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
@@ -165,7 +218,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
 
   addPage();
 
-  // Top editorial bar & two-column masthead
   page.drawRectangle({
     x: MARGIN_X,
     y: A4_HEIGHT - 22,
@@ -204,7 +256,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
   drawRule(y, 1.1, COLOR_INK);
   y -= 15;
 
-  // Section 1: Profile Summary & Principle Quote
   drawSectionHeader('RINGKASAN PROFIL');
   const bioLines = wrapText(profile.identity.heroBio, fonts.sans, 9, CONTENT_WIDTH);
   for (const line of bioLines) {
@@ -228,19 +279,13 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
   });
   y -= 8;
 
-  // Section 2: Real GitHub Projects (editorial left-number grid + aligned key-value rows)
   drawSectionHeader('PROYEK REKAYASA & GITHUB');
   const indentX = MARGIN_X + 18;
   const valueX = indentX + 45;
   const valueWidth = A4_WIDTH - MARGIN_X - valueX;
 
   projects.forEach((project, idx) => {
-    const copy = COMPACT_PROJECT_COPY[project.slug] || {
-      tag: project.category,
-      problem: project.problem,
-      solution: project.solution || project.summary,
-    };
-
+    const copy = resolveProjectCopy(project);
     const problemLines = wrapText(copy.problem, fonts.sans, 8.4, valueWidth);
     const solutionLines = wrapText(copy.solution, fonts.sans, 8.4, valueWidth);
     const stackText = project.stack.map((item) => item.replace('ReportLab PDF', 'ReportLab\u00A0PDF')).join(', ');
@@ -260,7 +305,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
       15;
     ensureSpace(neededHeight);
 
-    // Project Title Row
     drawLineText(project.number, MARGIN_X, y, { font: fonts.sansBold, size: 9, color: COLOR_MUTED });
     drawLineText(project.title, indentX, y, { font: fonts.sansBold, size: 10, color: COLOR_INK });
 
@@ -285,7 +329,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
     });
     y -= 14;
 
-    // Aligned Key-Value Rows: Masalah, Solusi, Stack, and optional Repo
     const rows = [
       { label: 'Masalah', lines: problemLines, color: COLOR_INK, leading: 11.5, size: 8.4 },
       { label: 'Solusi', lines: solutionLines, color: COLOR_INK, leading: 11.5, size: 8.4 },
@@ -312,9 +355,8 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
     }
   });
 
-  // Section 3: Education
   drawSectionHeader('PENDIDIKAN');
-  profile.education.forEach((edu, idx) => {
+  for (const edu of profile.education) {
     const cleanDetails = sanitizeText(edu.details);
     const highlightWords = sanitizeText(edu.highlight).toLowerCase().split(' ').filter(Boolean);
     const isRedundantHighlight =
@@ -345,10 +387,9 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
       drawLineText(line, MARGIN_X, y, { font: fonts.sans, size: 8.2, color: COLOR_SECONDARY });
       y -= 11;
     }
-    y -= idx < profile.education.length - 1 ? 7 : 7;
-  });
+    y -= 7;
+  }
 
-  // Section 4: Technical Skills (aligned 2-column matrix)
   drawSectionHeader('KEAHLIAN TEKNIS');
   const skillValueX = MARGIN_X + 86;
   const skillValueWidth = A4_WIDTH - MARGIN_X - skillValueX;
@@ -363,7 +404,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
     y -= 2.5;
   }
 
-  // Section 5: Conditional Certifications (auto-hide when empty)
   if (Array.isArray(certifications) && certifications.length > 0) {
     drawSectionHeader('SERTIFIKASI & KREDENSIAL');
     for (const cert of certifications) {
@@ -385,7 +425,6 @@ export async function buildCvPdfBytes({ profile, projects, certifications = [] }
     }
   }
 
-  // Page Footers
   const totalPages = pages.length;
   const footerLeft = sanitizeText(
     `${profile.identity.fullName} · ${profile.contact.location} · ${profile.contact.phoneDisplay}`,
