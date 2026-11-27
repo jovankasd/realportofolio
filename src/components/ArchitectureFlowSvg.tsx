@@ -21,16 +21,16 @@ function getNodePalette(tone: ArchitectureNode['tone'], theme: 'dark' | 'light')
   if (theme === 'dark') {
     if (isAccent) {
       return {
-        fill: '#1E1B4B',
-        stroke: '#818CF8',
-        stepText: '#A5B4FC',
+        fill: '#222229',
+        stroke: '#E4E4E7',
+        stepText: '#FFFFFF',
         titleText: '#FFFFFF',
-        subtitleText: '#C7D2FE',
-        arrow: '#818CF8',
+        subtitleText: '#D4D4D8',
+        arrow: '#FFFFFF',
       };
     }
     return {
-      fill: tone === 'slate' ? '#18181F' : '#121216',
+      fill: tone === 'slate' ? '#17171C' : '#111115',
       stroke: '#2E2E36',
       stepText: '#A1A1AA',
       titleText: '#F4F4F5',
@@ -41,16 +41,16 @@ function getNodePalette(tone: ArchitectureNode['tone'], theme: 'dark' | 'light')
 
   if (isAccent) {
     return {
-      fill: '#EEF2FF',
-      stroke: '#4F46E5',
-      stepText: '#4338CA',
+      fill: '#F4F4F5',
+      stroke: '#09090B',
+      stepText: '#09090B',
       titleText: '#09090B',
-      subtitleText: '#3730A3',
-      arrow: '#4F46E5',
+      subtitleText: '#3F3F46',
+      arrow: '#09090B',
     };
   }
   return {
-    fill: tone === 'slate' ? '#F4F4F5' : '#FFFFFF',
+    fill: tone === 'slate' ? '#FAFAFA' : '#FFFFFF',
     stroke: '#D4D4D8',
     stepText: '#52525B',
     titleText: '#09090B',
@@ -72,9 +72,9 @@ export function ArchitectureFlowSvg({
     .join(', ')}`;
 
   if (variant === 'compact') {
-    const rowHeight = 32;
-    const rowGap = 8;
-    const padding = 4;
+    const rowHeight = 26;
+    const rowGap = 5;
+    const padding = 2;
     const width = 280;
     const height = padding * 2 + nodes.length * rowHeight + Math.max(0, nodes.length - 1) * rowGap;
 
@@ -100,37 +100,37 @@ export function ArchitectureFlowSvg({
                 y={y}
                 width={width - 4}
                 height={rowHeight}
-                rx={8}
+                rx={6}
                 fill={palette.fill}
                 stroke={palette.stroke}
                 strokeWidth={1}
               />
               <text
-                x={12}
-                y={y + 20}
+                x={11}
+                y={y + 16.5}
                 fill={palette.stepText}
-                fontSize={10}
+                fontSize={9.5}
                 fontWeight={700}
                 fontFamily="JetBrains Mono, ui-monospace, monospace"
               >
                 {node.step}
               </text>
               <text
-                x={34}
-                y={y + 20}
+                x={32}
+                y={y + 16.5}
                 fill={palette.titleText}
-                fontSize={11}
+                fontSize={10.5}
                 fontWeight={600}
                 fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
               >
                 {node.title}
               </text>
               <text
-                x={width - 14}
-                y={y + 20}
+                x={width - 12}
+                y={y + 16.5}
                 textAnchor="end"
                 fill={palette.arrow}
-                fontSize={11}
+                fontSize={10}
                 fontWeight={700}
                 fontFamily="JetBrains Mono, ui-monospace, monospace"
               >

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-display: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
@@ -9,16 +9,14 @@
   --color-surface-muted: #F4F4F5;
   --color-line-light: #E4E4E7;
   --color-ink: #09090B;
-  --color-ink-secondary: #52525B;
-  --color-ink-muted: #71717A;
+  --color-ink-secondary: #3F3F46;
+  --color-ink-muted: #5B5B64;
   --color-carbon: #09090B;
-  --color-carbon-surface: #121216;
   --color-line-dark: #27272A;
   --color-cobalt: #4F46E5;
   --color-cobalt-light: #818CF8;
-  --color-cobalt-wash: #EEF2FF;
   --color-emerald-accent: #059669;
-  --color-emerald-light: #34D399;
+  --breakpoint-wide: 87.5rem;
 }
 
 @layer base {
@@ -39,17 +37,82 @@
 
 .bg-porcelain-cyclorama {
   background:
-    radial-gradient(circle at 50% 35%, rgb(224 231 255 / 0.25), transparent 60%),
-    linear-gradient(180deg, #FFFFFF 0%, #F4F4F6 55%, #EAECEF 100%);
+    radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.96), transparent 62%),
+    linear-gradient(180deg, #FAFAFA 0%, #F4F4F5 68%, #EDEDEF 100%);
 }
 
 .bg-carbon-stage {
   background:
-    radial-gradient(circle at 50% 25%, rgb(49 46 129 / 0.22), transparent 62%),
-    linear-gradient(180deg, #16161B 0%, #09090B 55%, #050507 100%);
+    radial-gradient(circle at 50% 25%, rgb(39 39 42 / 0.35), transparent 62%),
+    linear-gradient(180deg, #141417 0%, #09090B 55%, #050507 100%);
 }
 
-.hero-outline-text {
+.hero-outline-letter {
+  display: inline-block;
   color: transparent;
-  -webkit-text-stroke: 2px #09090B;
+  -webkit-text-stroke: 1.4px rgba(9, 9, 11, 0.88);
+  paint-order: stroke fill;
+  filter: blur(0px);
+  text-shadow: 0 0 0 rgba(9, 9, 11, 0);
+  opacity: 1;
+  transition:
+    filter 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 320ms ease,
+    -webkit-text-stroke-color 320ms ease,
+    text-shadow 360ms ease,
+    opacity 320ms ease,
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-outline-letter:hover {
+    color: rgba(9, 9, 11, 0.04);
+    -webkit-text-stroke-color: rgba(9, 9, 11, 0.36);
+    filter: blur(3px);
+    text-shadow:
+      0 0 18px rgba(9, 9, 11, 0.16),
+      0 10px 28px rgba(9, 9, 11, 0.10);
+    opacity: 0.78;
+    transform: translateY(-4px);
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-outline-letter {
+    -webkit-text-stroke: 2px rgba(9, 9, 11, 0.88);
+  }
+}
+
+@keyframes editorial-stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-enter {
+  animation: editorial-stage-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-outline-letter {
+    transition: none;
+  }
+
+  .hero-outline-letter:hover {
+    transform: none;
+    filter: none;
+    text-shadow: none;
+    color: transparent;
+    -webkit-text-stroke-color: rgba(9, 9, 11, 0.48);
+    opacity: 0.85;
+  }
+
+  .animate-editorial-enter {
+    animation: none;
+  }
 }

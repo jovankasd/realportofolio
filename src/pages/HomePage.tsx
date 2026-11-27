@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { CertificationsSection } from '../components/CertificationsSection';
 import { FooterSection } from '../components/FooterSection';
 import { HeroSection } from '../components/HeroSection';
+import { Navbar } from '../components/Navbar';
 import { ProcessAndProfileSection } from '../components/ProcessAndProfileSection';
 import { SelectedWorksSection } from '../components/SelectedWorksSection';
 import { certificationsData, profileData, projectsData } from '../schemas/content';
@@ -25,11 +26,16 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-porcelain text-ink">
+      <Navbar
+        hasCertifications={certificationsData.length > 0}
+        brandName={profileData.identity.shortBrand}
+      />
       <main>
         <HeroSection
           profile={profileData}
           projectCount={projectsData.length}
           hasCertifications={certificationsData.length > 0}
+          includeNavbar={false}
         />
         <SelectedWorksSection projects={projectsData} />
         <ProcessAndProfileSection
