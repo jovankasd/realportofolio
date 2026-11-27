@@ -21,13 +21,18 @@ describe('HeroSection & Navbar', () => {
       </MemoryRouter>,
     );
 
+    const header = container.querySelector('header');
+    expect(header).toHaveClass('fixed', 'top-0', 'z-50');
+
     const section = container.querySelector('section#beranda');
     expect(section).toBeInTheDocument();
     expect(section).toHaveClass('bg-porcelain-cyclorama');
 
-    const outlineBackdrop = screen.getByText('PORTFOLIO');
+    const outlineBackdrop = screen.getByTestId('hero-outline-wordmark');
     expect(outlineBackdrop).toBeInTheDocument();
+    expect(outlineBackdrop).toHaveAttribute('aria-label', 'PORTFOLIO');
     expect(outlineBackdrop).toHaveClass('hero-outline-text');
+    expect(outlineBackdrop.querySelectorAll('.hero-outline-letter')).toHaveLength(9);
 
     const portrait = screen.getByAltText(/Jovanka Surya Dilla/i);
     expect(portrait).toHaveAttribute('src', '/images/FotoSaya_cutout.png');
@@ -41,19 +46,23 @@ describe('HeroSection & Navbar', () => {
     expect(screen.getByText(/02 · AGEN UI \/ UX/i)).toBeInTheDocument();
     expect(screen.getByText(/Monokrom editorial & kontras WCAG/i)).toBeInTheDocument();
     expect(screen.getByText(/03 · AGEN ENGINEER/i)).toBeInTheDocument();
-    expect(screen.getByText(/React 19, Three\.js & \/kelola/i)).toBeInTheDocument();
+    expect(screen.getByText(/Web cepat, responsif & mudah dikelola/i)).toBeInTheDocument();
     expect(screen.getByText(/04 · AGEN AUDITOR/i)).toBeInTheDocument();
     expect(screen.getByText(/Uji Vitest & nol data fiktif/i)).toBeInTheDocument();
 
-    expect(screen.getByText(/04\s+PROYEK NYATA GITHUB/i)).toBeInTheDocument();
-    expect(screen.getByText(/STATIC\s+ARSITEKTUR CEPAT/i)).toBeInTheDocument();
-    expect(screen.getByText(/S1 TI\s+UNPAM · 2023–SKRG/i)).toBeInTheDocument();
+    const orbitList = screen.getByRole('list', { name: /Empat peran orkestrasi agen AI/i });
+    expect(orbitList).not.toHaveTextContent(/React|Three\.js|\/kelola/i);
+
+    const metricsList = screen.getByRole('list', { name: /Ringkasan capaian teknis/i });
+    expect(metricsList).toHaveTextContent(/04\s+PROYEK NYATA GITHUB/i);
+    expect(metricsList).toHaveTextContent(/STATIC\s+ARSITEKTUR CEPAT/i);
+    expect(metricsList).toHaveTextContent(/S1 TI\s+UNPAM · 2023–SKRG/i);
 
     expect(screen.queryByRole('link', { name: /Sertifikasi/i })).not.toBeInTheDocument();
 
     const links = screen.getAllByRole('link');
     expect(links.some((link) => link.getAttribute('href')?.includes('/kelola'))).toBe(false);
-    expect(container.textContent ?? '').not.toMatch(/Cikini|Rp\s*0|hemat biaya|\u2014/i);
+    expect(container.textContent ?? '').not.toMatch(/Cikini|Rp\s*0|hemat biaya|\/kelola|\u2014/i);
   });
 
   it('shows Certifications link when hasCertifications is true, formats dynamic projectCount, and toggles mobile menu via keyboard', () => {
@@ -67,7 +76,9 @@ describe('HeroSection & Navbar', () => {
     expect(certLink).toBeInTheDocument();
     expect(certLink).toHaveAttribute('href', '#sertifikasi');
 
-    expect(screen.getByText(/05\s+PROYEK NYATA GITHUB/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: /Ringkasan capaian teknis/i }),
+    ).toHaveTextContent(/05\s+PROYEK NYATA GITHUB/i);
 
     const toggleButton = screen.getByRole('button', { name: /buka menu navigasi/i });
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');

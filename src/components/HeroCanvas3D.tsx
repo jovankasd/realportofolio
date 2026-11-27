@@ -88,7 +88,6 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
     const container = containerRef.current;
     const motionQuery = getReducedMotionQuery();
     let isReduced = motionQuery?.matches ?? false;
-    setReducedMotion(isReduced);
 
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
@@ -113,7 +112,6 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
     }
 
     if (!container || !detectWebGL()) {
-      setRenderMode('fallback');
       return () => {
         if (motionQuery && typeof motionQuery.removeEventListener === 'function') {
           motionQuery.removeEventListener('change', handleMotionChange);
@@ -146,50 +144,60 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
       scene.add(orbitGroup);
 
       const outerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(3.75, 0.014, 16, 128),
-        new THREE.MeshBasicMaterial({ color: 0xa1a1aa, transparent: true, opacity: 0.52 }),
+        new THREE.TorusGeometry(3.85, 0.009, 16, 128),
+        new THREE.MeshBasicMaterial({ color: 0xa1a1aa, transparent: true, opacity: 0.24 }),
       );
-      outerRing.rotation.set(1.18, 0.24, 0);
+      outerRing.rotation.set(1.22, 0.2, 0);
 
       const innerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(2.75, 0.012, 16, 128),
-        new THREE.MeshBasicMaterial({ color: 0x09090b, transparent: true, opacity: 0.16 }),
+        new THREE.TorusGeometry(2.85, 0.008, 16, 128),
+        new THREE.MeshBasicMaterial({ color: 0x09090b, transparent: true, opacity: 0.11 }),
       );
-      innerRing.rotation.set(1.32, -0.35, 0);
+      innerRing.rotation.set(1.36, -0.28, 0);
 
-      const cobaltArc = new THREE.Mesh(
-        new THREE.TorusGeometry(3.25, 0.011, 12, 96, Math.PI * 1.15),
-        new THREE.MeshBasicMaterial({ color: 0x4f46e5, transparent: true, opacity: 0.34 }),
+      const silverRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.35, 0.007, 12, 112),
+        new THREE.MeshBasicMaterial({ color: 0x71717a, transparent: true, opacity: 0.15 }),
       );
-      cobaltArc.rotation.set(1.05, 0.55, 0);
+      silverRing.rotation.set(1.08, 0.44, 0);
 
-      const cobaltParticles = buildOrbitalParticles(72, 3.0, 1.4, 0x4f46e5, 0.045, 0.4, 0.2);
-      const neutralParticles = buildOrbitalParticles(48, 2.5, 1.6, 0x71717a, 0.035, 0.32, 1.4);
+      const fineParticles = buildOrbitalParticles(42, 3.0, 1.35, 0x52525b, 0.032, 0.2, 0.2);
+      const mistParticles = buildOrbitalParticles(36, 2.5, 1.5, 0xa1a1aa, 0.028, 0.18, 1.4);
 
-      orbitGroup.add(outerRing, innerRing, cobaltArc, cobaltParticles, neutralParticles);
+      orbitGroup.add(outerRing, innerRing, silverRing, fineParticles, mistParticles);
       setRenderMode('webgl');
-
-      renderer.render(scene, camera);
 
       let targetX = 0;
       let targetY = 0;
+
+      if (!isReduced) {
+        orbitGroup.rotation.set(0.05, -0.07, 0);
+      }
+
+      renderer.render(scene, camera);
+
+      const scheduleFrame = () => {
+        if (isReduced || rafId || !renderer || !scene || !camera) return;
+        rafId = window.requestAnimationFrame(tick);
+      };
 
       handlePointerMove = (event: PointerEvent) => {
         const nx = (event.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
         const ny = (event.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
         targetX = ny * 0.08;
         targetY = nx * 0.12;
+        scheduleFrame();
       };
       window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
       handleResize = () => {
-        if (!container || !renderer || !camera) return;
+        if (!container || !renderer || !camera || !scene) return;
         const nextW = container.clientWidth || window.innerWidth || 1440;
         const nextH = container.clientHeight || window.innerHeight || 900;
         camera.aspect = nextW / Math.max(nextH, 1);
         camera.updateProjectionMatrix();
         renderer.setSize(nextW, nextH, false);
-        renderer.render(scene!, camera);
+        renderer.render(scene, camera);
       };
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -199,21 +207,37 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
         window.addEventListener('resize', handleResize);
       }
 
-      const tick = () => {
+      function tick() {
+        rafId = 0;
         if (isReduced || !renderer || !scene || !camera) return;
-        outerRing.rotation.z += 0.0009;
-        innerRing.rotation.z -= 0.0012;
-        cobaltArc.rotation.z += 0.0014;
-        cobaltParticles.rotation.y += 0.0007;
-        neutralParticles.rotation.y -= 0.0005;
-        orbitGroup.rotation.x += (targetX - orbitGroup.rotation.x) * 0.04;
-        orbitGroup.rotation.y += (targetY - orbitGroup.rotation.y) * 0.04;
+
+        const dx = targetX - orbitGroup.rotation.x;
+        const dy = targetY - orbitGroup.rotation.y;
+        const settled = Math.abs(dx) < 0.0002 && Math.abs(dy) < 0.0002;
+
+        if (settled) {
+          orbitGroup.rotation.x = targetX;
+          orbitGroup.rotation.y = targetY;
+          renderer.render(scene, camera);
+          return;
+        }
+
+        orbitGroup.rotation.x += dx * 0.06;
+        orbitGroup.rotation.y += dy * 0.06;
+
+        // Subtle ring parallax proportional to pointer settle delta, stopping cleanly at rest.
+        outerRing.rotation.z += dy * 0.04;
+        innerRing.rotation.z -= dx * 0.05;
+        silverRing.rotation.z += (dx + dy) * 0.03;
+        fineParticles.rotation.y += dy * 0.025;
+        mistParticles.rotation.y -= dx * 0.025;
+
         renderer.render(scene, camera);
         rafId = window.requestAnimationFrame(tick);
-      };
+      }
 
       if (!isReduced) {
-        rafId = window.requestAnimationFrame(tick);
+        scheduleFrame();
       }
     } catch {
       setRenderMode('fallback');
@@ -284,8 +308,8 @@ export function HeroCanvas3D({ className = '' }: HeroCanvas3DProps) {
           <path
             d="M 210 520 Q 720 260 1230 500"
             fill="none"
-            stroke="#4F46E5"
-            strokeOpacity="0.25"
+            stroke="#52525B"
+            strokeOpacity="0.22"
             strokeWidth="1.2"
           />
         </svg>
