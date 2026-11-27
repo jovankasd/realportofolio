@@ -2,6 +2,7 @@ import { z } from 'zod';
 import certificationsRaw from '../data/certifications.json';
 import profileRaw from '../data/profile.json';
 import projectsRaw from '../data/projects.json';
+import { isSafeHttpsUrl } from '../services/githubCms';
 
 const FORBIDDEN_COPY_PATTERNS = [
   /Cikini/i,
@@ -30,20 +31,26 @@ const safeHttpsUrl = z
   .string()
   .trim()
   .url('URL tidak valid')
-  .refine((val) => {
-    try {
-      return new URL(val).protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'URL wajib menggunakan protokol https://');
+  .refine(isSafeHttpsUrl, 'URL wajib menggunakan protokol https://');
 
 const safePublicPath = z
   .string()
   .trim()
   .refine(
-    (p) => !p.includes('..') && /^\/[A-Za-z0-9/_.-]+$/.test(p),
+    (p) => !p.includes('..') && /^\/(?!\/)[A-Za-z0-9/_.-]+$/.test(p),
     'Path aset publik wajib diawali "/" tanpa ".."',
+  );
+
+const safeProjectThumbnailPath = z
+  .string()
+  .trim()
+  .refine(
+    (path) =>
+      !path.includes('..') &&
+      /^\/images\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g|webp)$/i.test(
+        path,
+      ),
+    'thumbnailPath wajib berupa path lokal di /images/ (contoh: /images/projects/nama.webp) berekstensi .png, .jpg, .jpeg, atau .webp tanpa ".."',
   );
 
 export const ArchitectureNodeSchema = z.object({
@@ -77,6 +84,7 @@ export const ProjectSchema = z
     isPrivate: z.boolean(),
     repoUrl: safeHttpsUrl.nullable(),
     demoNote: nonEmptyString,
+    thumbnailPath: safeProjectThumbnailPath.optional(),
     cardTheme: z.enum(['carbon', 'white', 'graphite', 'mist']),
     accentColor: z.enum(['indigo', 'emerald']),
     architectureNodes: z.array(ArchitectureNodeSchema).min(2).max(5),
@@ -147,6 +155,18 @@ export const CertificationsArraySchema = z
     message: 'ID sertifikasi tidak boleh duplikat',
   });
 
+export const AiProcessStepSchema = z.object({
+  step: nonEmptyString,
+  role: nonEmptyString,
+  title: nonEmptyString,
+  description: nonEmptyString,
+  input: nonEmptyString,
+  guardrail: nonEmptyString,
+  output: nonEmptyString,
+});
+
+export type AiProcessStep = z.infer<typeof AiProcessStepSchema>;
+
 export const ProfileSchema = z
   .object({
     identity: z.object({
@@ -213,16 +233,7 @@ export const ProfileSchema = z
       label: nonEmptyString,
       description: nonEmptyString,
     }),
-    aiProcessSteps: z
-      .array(
-        z.object({
-          step: nonEmptyString,
-          role: nonEmptyString,
-          title: nonEmptyString,
-          description: nonEmptyString,
-        }),
-      )
-      .length(4),
+    aiProcessSteps: z.array(AiProcessStepSchema).length(4),
     principleQuote: z.object({
       text: nonEmptyString,
       author: nonEmptyString,

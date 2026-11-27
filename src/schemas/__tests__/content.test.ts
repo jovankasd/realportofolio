@@ -19,12 +19,51 @@ describe('Content Schemas & Source Truth Guardrails', () => {
       expect(p.roleHighlight).toBe('PERAN · SOLO DEVELOPER');
       expect(p.architectureNodes.length).toBeLessThanOrEqual(5);
       expect(p.architectureNodes.length).toBeGreaterThanOrEqual(3);
+      expect(p.thumbnailPath).toBeUndefined();
       expect(
         p.isPrivate
           ? p.repoUrl === null
           : Boolean(p.repoUrl?.startsWith('https://github.com/jovankasd/')),
       ).toBe(true);
     }
+  });
+
+  it('validates optional project thumbnailPath and rejects unsafe traversal, protocols, or non-raster formats', () => {
+    const sample = validateProjects(projectsRaw)[0];
+
+    for (const validPath of [
+      '/images/projects/spk-bansos.webp',
+      '/images/projects/dealer_pro.01.png',
+      '/images/sentimen.JPG',
+      '/images/projects/sub/cover.jpeg',
+    ]) {
+      const parsed = validateProjects([{ ...sample, thumbnailPath: validPath }]);
+      expect(parsed[0].thumbnailPath).toBe(validPath);
+    }
+
+    for (const badPath of [
+      '/images/projects/../FotoSaya_cutout.png',
+      '/images\\projects\\a.png',
+      'https://example.com/a.png',
+      'javascript:alert(1)',
+      'data:image/png;base64,abc',
+      '//evil.com/images/a.png',
+      '/credentials/a.png',
+      'images/projects/a.png',
+      '/images/projects/xss.svg',
+      '/images/projects/a.png?v=1',
+      '/images//a.png',
+      '/images/.hidden.png',
+      '',
+      '   ',
+      '/images/projects/cikini.png',
+    ]) {
+      expect(() => validateProjects([{ ...sample, thumbnailPath: badPath }])).toThrow();
+    }
+
+    expect(() =>
+      validateProjects([{ ...sample, thumbnailPath: null as unknown as string }]),
+    ).toThrow();
   });
 
   it('rejects inconsistent repo visibility, invalid architecture node counts, and duplicate slugs', () => {
@@ -122,7 +161,28 @@ describe('Content Schemas & Source Truth Guardrails', () => {
       { value: 'S1 TI', label: 'UNPAM · 2023–SKRG' },
     ]);
     expect(profile.orbitCards).toHaveLength(4);
+    expect(profile.orbitCards[2].description).toBe('Web cepat, responsif & mudah dikelola');
+    expect(profile.orbitCards[2].description).not.toMatch(/React|Three\.js|\/kelola/i);
+
     expect(profile.aiProcessSteps).toHaveLength(4);
+    for (const step of profile.aiProcessSteps) {
+      expect(step.input.trim().length).toBeGreaterThan(0);
+      expect(step.guardrail.trim().length).toBeGreaterThan(0);
+      expect(step.output.trim().length).toBeGreaterThan(0);
+      expect(`${step.input} ${step.guardrail} ${step.output}`).not.toMatch(
+        /Decimal\(|BaseModel|saw_engine\.py|xai_service\.py|\/kelola/i,
+      );
+    }
+
+    expect(() =>
+      validateProfile({
+        ...profile,
+        aiProcessSteps: [
+          { ...profile.aiProcessSteps[0], guardrail: '   ' },
+          ...profile.aiProcessSteps.slice(1),
+        ],
+      }),
+    ).toThrow();
     expect(profile.education.map((e) => e.institution)).toEqual([
       'Universitas Pamulang',
       'SMA Negeri 10 Tangerang Selatan',

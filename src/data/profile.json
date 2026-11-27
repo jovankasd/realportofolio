@@ -46,7 +46,7 @@
     {
       "step": "03",
       "title": "03 · AGEN ENGINEER",
-      "description": "React 19, Three.js & /kelola"
+      "description": "Web cepat, responsif & mudah dikelola"
     },
     {
       "step": "04",
@@ -125,7 +125,7 @@
   ],
   "autoCertNote": {
     "label": "MODUL SERTIFIKASI OTOMATIS",
-    "description": "Tersembunyi rapi saat masih kosong (0 sertifikat). Otomatis muncul begitu sertifikat terbit dan diunggah lewat /kelola."
+    "description": "Tersembunyi rapi saat masih kosong (0 sertifikat). Otomatis muncul begitu sertifikat terbit dan ditambahkan ke daftar kredensial."
   },
   "demoReadiness": {
     "label": "KESIAPAN DEMO LANGSUNG",
@@ -136,25 +136,37 @@
       "step": "01",
       "role": "Agen Arsitek",
       "title": "DISCOVER & ARSITEKTUR",
-      "description": "Menetapkan batas arsitektur (efisiensi infrastruktur, privasi data, nol halusinasi AI) sebelum satu baris kode ditulis."
+      "description": "Menetapkan batas arsitektur (efisiensi infrastruktur, privasi data, nol halusinasi AI) sebelum satu baris kode ditulis.",
+      "input": "Kebutuhan pengguna lapangan, aturan privasi data, serta target kinerja aplikasi.",
+      "guardrail": "Data pribadi dilarang dikirim ke layanan AI dan setiap keputusan inti wajib dapat ditelusuri.",
+      "output": "Peta alur sistem, struktur data tervalidasi, dan catatan keputusan arsitektur (ADR)."
     },
     {
       "step": "02",
       "role": "Agen UI/UX",
       "title": "DESIGN & SPATIAL UI",
-      "description": "Mengarahkan tata letak editorial monokrom, kontras WCAG, serta lapisan 3D ringan ramah ponsel."
+      "description": "Mengarahkan tata letak editorial monokrom, kontras WCAG, serta lapisan 3D ringan ramah ponsel.",
+      "input": "Alur pengguna dari tahap arsitektur beserta daftar informasi utama tiap halaman.",
+      "guardrail": "Kontras teks terbaca jelas (WCAG AA), target sentuh minimal 44px, tanpa mockup fiktif.",
+      "output": "Tata letak editorial monokrom yang responsif dari layar ponsel hingga desktop."
     },
     {
       "step": "03",
       "role": "Agen Engineer",
       "title": "DEVELOP & GUARDRAILS",
-      "description": "Memecah tugas kode TypeScript ketat: memisahkan logika deterministik dari layer generatif AI."
+      "description": "Memecah tugas kode TypeScript ketat: memisahkan logika deterministik dari layer generatif AI.",
+      "input": "Rancangan layar, kontrak struktur data, dan aturan bisnis tiap fitur.",
+      "guardrail": "Perhitungan utama berjalan pasti tanpa tebakan AI, dilengkapi cadangan otomatis saat AI tidak tersedia.",
+      "output": "Aplikasi web utuh yang rapi, aman terhadap input rusak, dan siap didemokan langsung."
     },
     {
       "step": "04",
       "role": "Agen Auditor",
       "title": "AUDIT & VERIFIKASI",
-      "description": "Menguji alur di Vitest, membersihkan klaim fiktif, dan memverifikasi hasil render sebelum rilis."
+      "description": "Menguji alur di Vitest, membersihkan klaim fiktif, dan memverifikasi hasil render sebelum rilis.",
+      "input": "Build produksi, rangkaian uji otomatis, dan seluruh teks publik di setiap halaman.",
+      "guardrail": "Nol data fiktif, nol kebocoran kontak pribadi, serta navigasi keyboard penuh di seluruh halaman.",
+      "output": "Rilis terverifikasi dengan rangkaian uji otomatis hijau dan aplikasi siap didemokan langsung."
     }
   ],
   "principleQuote": {
