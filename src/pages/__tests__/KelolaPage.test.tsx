@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import projectsRaw from '../../data/projects.json';
-import { encodeUtf8Base64, PAT_STORAGE_KEY } from '../../services/githubCms';
+import { decodeUtf8Base64, encodeUtf8Base64, PAT_STORAGE_KEY } from '../../services/githubCms';
 import { KelolaPage } from '../KelolaPage';
 
 beforeEach(() => {
@@ -229,6 +229,84 @@ describe('KelolaPage', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(/konflik versi|409/i);
       });
       expect(summaryInput).toHaveValue(draftSummary);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('validates optional project thumbnailPath in /kelola, persists valid paths, and omits blank values on commit', async () => {
+    window.sessionStorage.setItem(PAT_STORAGE_KEY, 'ghp_existing_session');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: 'sha-proj-1',
+          content: encodeUtf8Base64(JSON.stringify(projectsRaw)),
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sha: 'sha-cert-1',
+          content: encodeUtf8Base64('[]'),
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ content: { sha: 'sha-proj-2' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ content: { sha: 'sha-proj-3' } }),
+      });
+
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      renderKelola();
+
+      await waitFor(() => {
+        expect(screen.getByText('SPK Bansos Hibrida')).toBeInTheDocument();
+      });
+
+      const thumbInput = screen.getByLabelText(/Path Thumbnail Proyek/i);
+      expect(thumbInput).toHaveAttribute('type', 'text');
+      expect(thumbInput).not.toBeRequired();
+
+      fireEvent.click(screen.getAllByRole('button', { name: /^Edit$/i })[0]);
+      fireEvent.change(thumbInput, { target: { value: '/images/../secret.png' } });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan & Publish Proyek/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/thumbnailPath/i);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      fireEvent.change(thumbInput, { target: { value: '/images/projects/spk-bansos.webp' } });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan & Publish Proyek/i }));
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+      });
+      const firstPutBody = JSON.parse(String(fetchMock.mock.calls[2][1].body));
+      const firstSavedProjects = JSON.parse(decodeUtf8Base64(firstPutBody.content));
+      expect(firstSavedProjects[0].thumbnailPath).toBe('/images/projects/spk-bansos.webp');
+
+      fireEvent.click(screen.getAllByRole('button', { name: /^Edit$/i })[0]);
+      expect(thumbInput).toHaveValue('/images/projects/spk-bansos.webp');
+      fireEvent.change(thumbInput, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: /Simpan & Publish Proyek/i }));
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+      });
+      const secondPutBody = JSON.parse(String(fetchMock.mock.calls[3][1].body));
+      const secondSavedProjects = JSON.parse(decodeUtf8Base64(secondPutBody.content));
+      expect('thumbnailPath' in secondSavedProjects[0]).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }

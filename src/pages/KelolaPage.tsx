@@ -21,10 +21,11 @@ import {
 
 type ActiveTab = 'projects' | 'certifications';
 
-type ProjectDraft = Omit<Project, 'stack' | 'repoUrl' | 'roleProof'> & {
+type ProjectDraft = Omit<Project, 'stack' | 'repoUrl' | 'roleProof' | 'thumbnailPath'> & {
   stackText: string;
   repoUrl: string;
   roleProof: string;
+  thumbnailPath: string;
 };
 
 type CertDraft = Omit<Certification, 'credentialId' | 'verifyUrl'> & {
@@ -51,6 +52,7 @@ function createEmptyProjectDraft(nextCount: number): ProjectDraft {
     isPrivate: true,
     repoUrl: '',
     demoNote: 'Privat · Demo Lokal',
+    thumbnailPath: '',
     cardTheme: 'carbon',
     accentColor: 'indigo',
     architectureNodes: [
@@ -80,6 +82,7 @@ function projectToDraft(project: Project): ProjectDraft {
     isPrivate: project.isPrivate,
     repoUrl: project.repoUrl ?? '',
     demoNote: project.demoNote,
+    thumbnailPath: project.thumbnailPath ?? '',
     cardTheme: project.cardTheme,
     accentColor: project.accentColor,
     architectureNodes: project.architectureNodes.map((node) => ({ ...node })),
@@ -179,45 +182,51 @@ export function KelolaPage() {
 
     if (remoteProjects) {
       const parsedProjects = ProjectsArraySchema.safeParse(remoteProjects.data);
-      if (parsedProjects.success) {
-        setProjects(parsedProjects.data);
-        setProjectsSha(remoteProjects.sha);
-        setProjectDraft((prev) =>
-          prev.slug ? prev : createEmptyProjectDraft(parsedProjects.data.length + 1),
-        );
+      if (!parsedProjects.success) {
+        throw new Error('Data projects.json di repositori GitHub tidak valid menurut skema Zod.');
       }
+      setProjects(parsedProjects.data);
+      setProjectsSha(remoteProjects.sha);
+      setProjectDraft((prev) =>
+        prev.slug ? prev : createEmptyProjectDraft(parsedProjects.data.length + 1),
+      );
     }
 
     if (remoteCerts) {
       const parsedCerts = CertificationsArraySchema.safeParse(remoteCerts.data);
-      if (parsedCerts.success) {
-        setCertifications(parsedCerts.data);
-        setCertificationsSha(remoteCerts.sha);
+      if (!parsedCerts.success) {
+        throw new Error(
+          'Data certifications.json di repositori GitHub tidak valid menurut skema Zod.',
+        );
       }
+      setCertifications(parsedCerts.data);
+      setCertificationsSha(remoteCerts.sha);
     }
   }, []);
 
   useEffect(() => {
     if (!activeToken || connectedUser) return;
-    let cancelled = false;
-    const client = createClient(activeToken);
-    syncRemoteData(client).catch(() => {
-      if (!cancelled) {
-        // Keep bundled fallback when offline or unmocked on initial session restore.
-      }
+    syncRemoteData(createClient(activeToken)).catch(() => {
+      // Keep bundled fallback when offline or unmocked on initial session restore.
     });
-    return () => {
-      cancelled = true;
-    };
   }, [activeToken, connectedUser, createClient, syncRemoteData]);
+
+  const runBusy = async (task: () => Promise<void>, fallbackError: string) => {
+    setIsBusy(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await task();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : fallbackError);
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const handleConnect = async (event: FormEvent) => {
     event.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsBusy(true);
-
-    try {
+    await runBusy(async () => {
       const client = createClient(tokenInput);
       const info = await client.verifyConnection();
       await syncRemoteData(client);
@@ -225,26 +234,15 @@ export function KelolaPage() {
       setActiveToken(tokenInput.trim());
       setConnectedUser(info.login);
       setSuccessMessage(`Terhubung ke ${info.repoFullName} sebagai ${info.login}.`);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Gagal memverifikasi token GitHub.');
-    } finally {
-      setIsBusy(false);
-    }
+    }, 'Gagal memverifikasi token GitHub.');
   };
 
   const handleManualSync = async () => {
     if (!activeToken) return;
-    setIsBusy(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
+    await runBusy(async () => {
       await syncRemoteData(createClient(activeToken));
       setSuccessMessage('Data terbaru berhasil disinkronkan dari GitHub.');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Gagal memuat data terbaru dari GitHub.');
-    } finally {
-      setIsBusy(false);
-    }
+    }, 'Gagal memuat data terbaru dari GitHub.');
   };
 
   const handleLogout = () => {
@@ -260,10 +258,7 @@ export function KelolaPage() {
 
   const commitProjects = async (nextProjects: Project[], commitMessage: string) => {
     if (!activeToken) return;
-    setIsBusy(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
+    await runBusy(async () => {
       const client = createClient(activeToken);
       const result = await client.commitJsonFile(
         'src/data/projects.json',
@@ -276,11 +271,7 @@ export function KelolaPage() {
       setEditingProjectSlug(null);
       setProjectDraft(createEmptyProjectDraft(nextProjects.length + 1));
       setSuccessMessage('src/data/projects.json berhasil dipublikasikan ke GitHub.');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Gagal mempublikasikan proyek.');
-    } finally {
-      setIsBusy(false);
-    }
+    }, 'Gagal mempublikasikan proyek.');
   };
 
   const handleProjectSubmit = async (event: FormEvent) => {
@@ -289,6 +280,7 @@ export function KelolaPage() {
     setSuccessMessage(null);
 
     const trimmedRepo = projectDraft.repoUrl.trim();
+    const trimmedThumbnail = projectDraft.thumbnailPath.trim();
     if (!projectDraft.isPrivate && (!trimmedRepo || !isSafeHttpsUrl(trimmedRepo))) {
       setErrorMessage('Validasi gagal: URL repositori publik wajib menggunakan tautan https://.');
       return;
@@ -315,6 +307,7 @@ export function KelolaPage() {
       isPrivate: projectDraft.isPrivate,
       repoUrl: projectDraft.isPrivate ? null : trimmedRepo,
       demoNote: projectDraft.demoNote.trim(),
+      ...(trimmedThumbnail ? { thumbnailPath: trimmedThumbnail } : {}),
       cardTheme: projectDraft.cardTheme,
       accentColor: projectDraft.accentColor,
       architectureNodes: projectDraft.architectureNodes.map((node, index) => ({
@@ -332,7 +325,10 @@ export function KelolaPage() {
     const parsed = ProjectsArraySchema.safeParse(nextProjects);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setErrorMessage(`Validasi proyek gagal: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`);
+      const fieldPrefix = firstIssue?.path.length ? ` (${firstIssue.path.join('.')})` : '';
+      setErrorMessage(
+        `Validasi proyek gagal${fieldPrefix}: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`,
+      );
       return;
     }
 
@@ -437,14 +433,14 @@ export function KelolaPage() {
     const parsed = CertificationsArraySchema.safeParse(nextCerts);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
+      const fieldPrefix = firstIssue?.path.length ? ` (${firstIssue.path.join('.')})` : '';
       setErrorMessage(
-        `Validasi sertifikasi gagal: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`,
+        `Validasi sertifikasi gagal${fieldPrefix}: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`,
       );
       return;
     }
 
-    setIsBusy(true);
-    try {
+    await runBusy(async () => {
       const client = createClient(activeToken);
 
       if (certUpload) {
@@ -467,21 +463,12 @@ export function KelolaPage() {
       setCertDraft(createEmptyCertDraft());
       setCertUpload(null);
       setSuccessMessage('src/data/certifications.json berhasil dipublikasikan ke GitHub.');
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal mempublikasikan sertifikasi.',
-      );
-    } finally {
-      setIsBusy(false);
-    }
+    }, 'Gagal mempublikasikan sertifikasi.');
   };
 
   const handleDeleteCert = async (id: string) => {
     if (!activeToken) return;
-    setIsBusy(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
+    await runBusy(async () => {
       const nextCerts = certifications.filter((item) => item.id !== id);
       const client = createClient(activeToken);
       const result = await client.commitJsonFile(
@@ -493,32 +480,28 @@ export function KelolaPage() {
       setCertifications(nextCerts);
       setCertificationsSha(result.sha);
       setSuccessMessage('Sertifikasi dihapus dan certifications.json diperbarui di GitHub.');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Gagal menghapus sertifikasi.');
-    } finally {
-      setIsBusy(false);
-    }
+    }, 'Gagal menghapus sertifikasi.');
   };
 
   const inputClass =
-    'mt-1.5 block min-h-[44px] w-full rounded-xl border border-line-light bg-white px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-cobalt focus:outline-2 focus:outline-offset-0 focus:outline-cobalt';
+    'mt-1.5 block min-h-[44px] w-full rounded-xl border border-line-light bg-white px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-2 focus:outline-offset-0 focus:outline-ink';
 
   return (
     <div className="min-h-screen bg-porcelain text-ink">
       <div className="mx-auto w-full max-w-[1296px] px-5 py-10 sm:px-8 lg:px-12">
         <header className="flex flex-col justify-between gap-4 border-b border-line-light pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="font-mono text-[11px] font-bold tracking-[0.12em] text-cobalt">
+            <p className="font-mono text-[11px] font-bold tracking-[0.12em] text-ink-muted">
               PORTAL TERSEMBUNYI · NOINDEX · ZERO DATABASE
             </p>
-            <h1 className="mt-2 font-serif text-[34px] font-bold leading-tight text-ink sm:text-[42px]">
+            <h1 className="mt-2 font-display text-[34px] font-bold leading-tight text-ink sm:text-[42px]">
               Kelola Proyek &amp; Sertifikasi (/kelola)
             </h1>
           </div>
 
           <Link
             to="/"
-            className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full border border-line-light bg-white px-5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt sm:self-auto"
+            className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full border border-line-light bg-white px-5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:self-auto"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Lihat Website Publik</span>
@@ -545,7 +528,7 @@ export function KelolaPage() {
 
         {!activeToken ? (
           <main className="mx-auto mt-10 max-w-xl rounded-2xl border border-line-light bg-white p-6 sm:p-8">
-            <div className="flex items-center gap-2 text-cobalt">
+            <div className="flex items-center gap-2 text-ink">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               <p className="font-mono text-xs font-bold tracking-[0.08em]">
                 OTENTIKASI GITHUB CONTENTS API
@@ -638,7 +621,7 @@ export function KelolaPage() {
                   type="button"
                   disabled={isBusy}
                   onClick={handleManualSync}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line-light bg-surface-muted px-3.5 font-mono text-xs font-semibold text-ink hover:bg-zinc-200/70 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line-light bg-surface-muted px-4 font-mono text-xs font-semibold text-ink hover:bg-zinc-200/70 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Sinkronkan</span>
@@ -703,7 +686,7 @@ export function KelolaPage() {
                           setEditingProjectSlug(null);
                           setProjectDraft(createEmptyProjectDraft(projects.length + 1));
                         }}
-                        className="min-h-[40px] rounded-full border border-line-light px-3 text-xs font-semibold text-ink hover:bg-surface-muted"
+                        className="min-h-[44px] rounded-full border border-line-light px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
                         Batal Edit
                       </button>
@@ -904,6 +887,30 @@ export function KelolaPage() {
                       />
                     </div>
 
+                    <div>
+                      <label htmlFor="proj-thumbnail" className="block text-xs font-bold text-ink">
+                        Path Thumbnail Proyek (Opsional)
+                      </label>
+                      <input
+                        id="proj-thumbnail"
+                        type="text"
+                        value={projectDraft.thumbnailPath}
+                        onChange={(event) =>
+                          setProjectDraft((prev) => ({
+                            ...prev,
+                            thumbnailPath: event.target.value,
+                          }))
+                        }
+                        placeholder="/images/projects/nama-proyek.webp (kosongkan jika belum ada)"
+                        aria-describedby="proj-thumbnail-hint"
+                        className={inputClass}
+                      />
+                      <p id="proj-thumbnail-hint" className="mt-1 text-xs text-ink-muted">
+                        Path lokal di /images/ berekstensi .png, .jpg, .jpeg, atau .webp. Biarkan
+                        kosong untuk menampilkan slot foto standar.
+                      </p>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-6 pt-1">
                       <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-ink">
                         <input
@@ -979,7 +986,7 @@ export function KelolaPage() {
                                 ],
                               }))
                             }
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-line-light bg-white px-3 text-xs font-semibold text-ink hover:bg-surface-muted"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Tambah Node</span>
@@ -1039,7 +1046,7 @@ export function KelolaPage() {
                                         })),
                                     }))
                                   }
-                                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-line-light bg-white text-ink-secondary hover:text-red-700"
+                                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-line-light bg-white text-ink-secondary hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                 >
                                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -1093,7 +1100,7 @@ export function KelolaPage() {
                               setProjectDraft(projectToDraft(project));
                               setErrorMessage(null);
                             }}
-                            className="inline-flex min-h-[38px] items-center rounded-full border border-line-light bg-white px-3.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+                            className="inline-flex min-h-[44px] items-center rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                           >
                             Edit
                           </button>
@@ -1102,7 +1109,7 @@ export function KelolaPage() {
                             aria-label={`Naikkan ${project.title}`}
                             disabled={index === 0 || isBusy}
                             onClick={() => handleMoveProject(index, -1)}
-                            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40"
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                           >
                             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1111,7 +1118,7 @@ export function KelolaPage() {
                             aria-label={`Turunkan ${project.title}`}
                             disabled={index === projects.length - 1 || isBusy}
                             onClick={() => handleMoveProject(index, 1)}
-                            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40"
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                           >
                             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1119,7 +1126,7 @@ export function KelolaPage() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDeleteProject(project.slug)}
-                            className="inline-flex min-h-[38px] items-center rounded-full border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                            className="inline-flex min-h-[44px] items-center rounded-full border border-red-200 bg-white px-4 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                           >
                             Hapus
                           </button>
@@ -1151,7 +1158,7 @@ export function KelolaPage() {
                           setCertDraft(createEmptyCertDraft());
                           setCertUpload(null);
                         }}
-                        className="min-h-[40px] rounded-full border border-line-light px-3 text-xs font-semibold text-ink hover:bg-surface-muted"
+                        className="min-h-[44px] rounded-full border border-line-light px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
                         Batal Edit
                       </button>
@@ -1305,7 +1312,7 @@ export function KelolaPage() {
                                 setCertDraft(certToDraft(cert));
                                 setCertUpload(null);
                               }}
-                              className="inline-flex min-h-[38px] items-center rounded-full border border-line-light bg-white px-3.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+                              className="inline-flex min-h-[44px] items-center rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                             >
                               Edit
                             </button>
@@ -1313,7 +1320,7 @@ export function KelolaPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleDeleteCert(cert.id)}
-                              className="inline-flex min-h-[38px] items-center rounded-full border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                              className="inline-flex min-h-[44px] items-center rounded-full border border-red-200 bg-white px-4 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                             >
                               Hapus
                             </button>
