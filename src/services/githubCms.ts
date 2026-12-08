@@ -1,5 +1,6 @@
 export const PAT_STORAGE_KEY = 'realportofolio_gh_pat';
 const MAX_CERT_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_PROJECT_THUMBNAIL_BYTES = 4 * 1024 * 1024;
 
 const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
   'image/png': 'png',
@@ -163,10 +164,21 @@ export async function readFileAsBase64(file: Blob): Promise<string> {
   });
 }
 
-export function validateCertificateImageFile(file: CertificateFileInput): { safeFileName: string } {
+function validateRasterImageFile(
+  file: CertificateFileInput,
+  options: {
+    maxBytes: number;
+    maxLabel: string;
+    defaultStem: string;
+    itemLabel: string;
+    slugPrefix?: string;
+  },
+): { safeFileName: string } {
   const rawName = file.name.trim();
   if (!rawName || rawName.includes('..') || rawName.includes('/') || rawName.includes('\\')) {
-    throw new GitHubCmsError('Nama file gambar sertifikat tidak valid.', { code: 'VALIDATION' });
+    throw new GitHubCmsError(`Nama file gambar ${options.itemLabel} tidak valid.`, {
+      code: 'VALIDATION',
+    });
   }
 
   const canonicalExt = ALLOWED_IMAGE_MIME_TO_EXT[file.type];
@@ -179,11 +191,14 @@ export function validateCertificateImageFile(file: CertificateFileInput): { safe
   }
 
   if (file.size <= 0) {
-    throw new GitHubCmsError('Berkas gambar sertifikat kosong.', { code: 'VALIDATION' });
+    throw new GitHubCmsError(`Berkas gambar ${options.itemLabel} kosong.`, { code: 'VALIDATION' });
   }
 
-  if (file.size > MAX_CERT_IMAGE_BYTES) {
-    throw new GitHubCmsError('Ukuran file gambar sertifikat maksimal 2 MB.', { code: 'VALIDATION' });
+  if (file.size > options.maxBytes) {
+    throw new GitHubCmsError(
+      `Ukuran file gambar ${options.itemLabel} maksimal ${options.maxLabel}.`,
+      { code: 'VALIDATION' },
+    );
   }
 
   const rawStem = rawName.replace(/\.[^.]+$/, '');
@@ -194,8 +209,42 @@ export function validateCertificateImageFile(file: CertificateFileInput): { safe
     .slice(0, 80)
     .replace(/^[-.]+|[-.]+$/g, '');
 
-  const safeStem = normalizedStem || 'sertifikat';
+  let safeStem = normalizedStem || options.defaultStem;
+
+  const cleanPrefix = options.slugPrefix?.trim().toLowerCase() ?? '';
+  if (
+    cleanPrefix &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanPrefix) &&
+    safeStem !== cleanPrefix &&
+    !safeStem.startsWith(`${cleanPrefix}-`)
+  ) {
+    const combined = `${cleanPrefix}-${safeStem}`.slice(0, 80).replace(/[-.]+$/, '');
+    safeStem = combined || cleanPrefix;
+  }
+
   return { safeFileName: `${safeStem}.${canonicalExt}` };
+}
+
+export function validateCertificateImageFile(file: CertificateFileInput): { safeFileName: string } {
+  return validateRasterImageFile(file, {
+    maxBytes: MAX_CERT_IMAGE_BYTES,
+    maxLabel: '2 MB',
+    defaultStem: 'sertifikat',
+    itemLabel: 'sertifikat',
+  });
+}
+
+export function validateProjectThumbnailFile(
+  file: CertificateFileInput,
+  slugPrefix?: string,
+): { safeFileName: string } {
+  return validateRasterImageFile(file, {
+    maxBytes: MAX_PROJECT_THUMBNAIL_BYTES,
+    maxLabel: '4 MB',
+    defaultStem: 'project-preview',
+    itemLabel: 'proyek',
+    slugPrefix,
+  });
 }
 
 function assertSafeRepoConfig(owner: string, repo: string, branch: string): void {
@@ -453,11 +502,18 @@ export class GitHubCmsClient {
     return this.putBase64File(safePath, base64Content, message, expectedSha);
   }
 
-  async uploadCertificateImage(
+  private async uploadRasterImage(
+    repoDir: string,
+    publicPrefix: string,
     fileName: string,
     base64Content: string,
-    message?: string,
-  ): Promise<{ imagePath: string; sha: string }> {
+    options: {
+      maxBytes: number;
+      maxLabel: string;
+      itemLabel: string;
+      commitMessage: string;
+    },
+  ): Promise<{ publicPath: string; sha: string }> {
     const trimmed = fileName.trim();
     if (
       !trimmed ||
@@ -466,7 +522,7 @@ export class GitHubCmsClient {
       trimmed.includes('\\') ||
       !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g|webp)$/i.test(trimmed)
     ) {
-      throw new GitHubCmsError('Nama file sertifikat tidak valid untuk diunggah.', {
+      throw new GitHubCmsError(`Nama file ${options.itemLabel} tidak valid untuk diunggah.`, {
         code: 'VALIDATION',
       });
     }
@@ -478,10 +534,11 @@ export class GitHubCmsClient {
       throw new GitHubCmsError('Konten gambar Base64 tidak valid.', { code: 'VALIDATION' });
     }
 
-    if (decodedBytes.byteLength <= 0 || decodedBytes.byteLength > MAX_CERT_IMAGE_BYTES) {
-      throw new GitHubCmsError('Ukuran file gambar sertifikat maksimal 2 MB.', {
-        code: 'VALIDATION',
-      });
+    if (decodedBytes.byteLength <= 0 || decodedBytes.byteLength > options.maxBytes) {
+      throw new GitHubCmsError(
+        `Ukuran file gambar ${options.itemLabel} maksimal ${options.maxLabel}.`,
+        { code: 'VALIDATION' },
+      );
     }
 
     if (!hasValidImageMagicBytes(decodedBytes)) {
@@ -490,16 +547,60 @@ export class GitHubCmsClient {
       });
     }
 
-    const repoPath = `public/credentials/${trimmed}`;
-    const result = await this.putBase64File(
-      repoPath,
+    const repoPath = `${repoDir}/${trimmed}`;
+    const result = await this.putBase64File(repoPath, base64Content, options.commitMessage);
+
+    return {
+      publicPath: `${publicPrefix}/${trimmed}`,
+      sha: result.sha,
+    };
+  }
+
+  async uploadCertificateImage(
+    fileName: string,
+    base64Content: string,
+    message?: string,
+  ): Promise<{ imagePath: string; sha: string }> {
+    const { publicPath, sha } = await this.uploadRasterImage(
+      'public/credentials',
+      '/credentials',
+      fileName,
       base64Content,
-      message ?? `chore(kelola): upload certificate ${trimmed}`,
+      {
+        maxBytes: MAX_CERT_IMAGE_BYTES,
+        maxLabel: '2 MB',
+        itemLabel: 'sertifikat',
+        commitMessage: message ?? `chore(kelola): upload certificate ${fileName.trim()}`,
+      },
     );
 
     return {
-      imagePath: `/credentials/${trimmed}`,
-      sha: result.sha,
+      imagePath: publicPath,
+      sha,
+    };
+  }
+
+  async uploadProjectThumbnail(
+    fileName: string,
+    base64Content: string,
+    message?: string,
+  ): Promise<{ thumbnailPath: string; sha: string }> {
+    const { publicPath, sha } = await this.uploadRasterImage(
+      'public/images/projects',
+      '/images/projects',
+      fileName,
+      base64Content,
+      {
+        maxBytes: MAX_PROJECT_THUMBNAIL_BYTES,
+        maxLabel: '4 MB',
+        itemLabel: 'proyek',
+        commitMessage: message ?? `chore(kelola): upload project thumbnail ${fileName.trim()}`,
+      },
+    );
+
+    return {
+      thumbnailPath: publicPath,
+      sha,
     };
   }
 }

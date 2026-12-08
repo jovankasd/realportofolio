@@ -69,6 +69,7 @@ export const ProjectSchema = z
       .trim()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug harus lowercase kebab-case'),
     number: z.string().trim().regex(/^\d{2}$/, 'Nomor proyek harus 2 digit'),
+    year: z.string().trim().regex(/^\d{4}$/).optional(),
     title: nonEmptyString,
     subtitle: nonEmptyString,
     category: nonEmptyString,
@@ -155,17 +156,13 @@ export const CertificationsArraySchema = z
     message: 'ID sertifikasi tidak boleh duplikat',
   });
 
-export const AiProcessStepSchema = z.object({
-  step: nonEmptyString,
-  role: nonEmptyString,
+export const EngineeringPrincipleSchema = z.object({
+  index: nonEmptyString,
   title: nonEmptyString,
   description: nonEmptyString,
-  input: nonEmptyString,
-  guardrail: nonEmptyString,
-  output: nonEmptyString,
 });
 
-export type AiProcessStep = z.infer<typeof AiProcessStepSchema>;
+export type EngineeringPrinciple = z.infer<typeof EngineeringPrincipleSchema>;
 
 export const ProfileSchema = z
   .object({
@@ -174,9 +171,12 @@ export const ProfileSchema = z
       shortBrand: nonEmptyString,
       monogram: nonEmptyString,
       roleTag: nonEmptyString,
-      heroEyebrow: nonEmptyString,
-      locationYearTag: nonEmptyString,
+      locationLabel: nonEmptyString,
       heroBio: nonEmptyString,
+      statementLead: nonEmptyString,
+      statementAccent: nonEmptyString,
+      statementTail: nonEmptyString,
+      statementNote: nonEmptyString,
       portraitPath: safePublicPath,
       cvPath: safePublicPath,
     }),
@@ -185,26 +185,10 @@ export const ProfileSchema = z
       githubUrl: safeHttpsUrl,
       githubHandle: nonEmptyString,
       phoneDisplay: z.literal('+62 8XX-XXXX-XXXX'),
-      phoneNote: nonEmptyString,
       location: z.literal('Tangerang Selatan, Indonesia'),
+      timezone: nonEmptyString,
     }),
-    heroMetrics: z
-      .array(
-        z.object({
-          value: nonEmptyString,
-          label: nonEmptyString,
-        }),
-      )
-      .length(3),
-    orbitCards: z
-      .array(
-        z.object({
-          step: nonEmptyString,
-          title: nonEmptyString,
-          description: nonEmptyString,
-        }),
-      )
-      .length(4),
+    principles: z.array(EngineeringPrincipleSchema).min(2).max(4),
     education: z
       .array(
         z.object({
@@ -216,7 +200,6 @@ export const ProfileSchema = z
         }),
       )
       .min(1),
-    skillTags: z.array(nonEmptyString).min(1),
     skillGroups: z
       .array(
         z.object({
@@ -225,29 +208,6 @@ export const ProfileSchema = z
         }),
       )
       .min(1),
-    autoCertNote: z.object({
-      label: nonEmptyString,
-      description: nonEmptyString,
-    }),
-    demoReadiness: z.object({
-      label: nonEmptyString,
-      description: nonEmptyString,
-    }),
-    aiProcessSteps: z.array(AiProcessStepSchema).length(4),
-    principleQuote: z.object({
-      text: nonEmptyString,
-      author: nonEmptyString,
-      caption: nonEmptyString,
-    }),
-    codeProofs: z
-      .array(
-        z.object({
-          label: nonEmptyString,
-          filePath: nonEmptyString,
-          code: nonEmptyString,
-        }),
-      )
-      .length(2),
   })
   .superRefine((profile, ctx) => {
     if (containsForbiddenCopy(profile)) {

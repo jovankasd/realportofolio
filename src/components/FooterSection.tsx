@@ -1,12 +1,25 @@
-import { ArrowUpRight, Check, Copy, Download, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ProfileData } from '../schemas/content';
+import { Magnetic } from './Magnetic';
 
 export interface FooterSectionProps {
   profile: ProfileData;
 }
 
 type CopyState = 'idle' | 'copied' | 'error';
+
+function formatLocalTime(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone,
+    }).format(new Date());
+  } catch {
+    return 'UTC+7';
+  }
+}
 
 async function copyTextWithFallback(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -40,18 +53,26 @@ async function copyTextWithFallback(text: string): Promise<boolean> {
 
 export function FooterSection({ profile }: FooterSectionProps) {
   const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [localTime, setLocalTime] = useState<string>(() =>
+    formatLocalTime(profile.contact.timezone),
+  );
   const timerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
+    const clockInterval = window.setInterval(() => {
+      setLocalTime(formatLocalTime(profile.contact.timezone));
+    }, 30_000);
+
     return () => {
       mountedRef.current = false;
+      window.clearInterval(clockInterval);
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
     };
-  }, []);
+  }, [profile.contact.timezone]);
 
   const handleCopyEmail = async () => {
     if (timerRef.current !== null) {
@@ -71,108 +92,120 @@ export function FooterSection({ profile }: FooterSectionProps) {
 
   return (
     <footer
-      id="kontak"
-      aria-label="Kontak dan unduh CV"
-      className="scroll-mt-0 bg-carbon-stage px-5 pb-10 pt-20 text-white sm:px-8 lg:px-12 lg:py-20"
+      id="contact"
+      aria-label="Contact and resume"
+      className="flex min-h-[100dvh] flex-col bg-obsidian px-5 pb-10 pt-24 text-on-dark sm:px-8 lg:px-12 lg:pb-12 lg:pt-28"
     >
-      <div className="mx-auto w-full max-w-[1296px]">
-        <div className="grid grid-cols-1 gap-8 border-b border-line-dark pb-10 lg:grid-cols-12 lg:items-end lg:gap-10 lg:pb-12">
-          <div className="lg:col-span-5">
-            <h2 className="font-display text-[32px] font-bold uppercase leading-[1.04] tracking-[-0.02em] text-white sm:text-[46px] lg:text-[52px]">
-              Mari Berdiskusi &amp; Demo
+      <div className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col justify-between gap-14">
+        {/* Top Editorial Callout */}
+        <div className="my-auto flex flex-col justify-between gap-10 border-b border-border-dark pb-14 pt-4 lg:flex-row lg:items-end lg:pb-16">
+          <div className="max-w-2xl">
+            <div className="flex items-center gap-4">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border-dark bg-obsidian-surface">
+                <img
+                  src={profile.identity.portraitPath}
+                  alt=""
+                  aria-hidden="true"
+                  width={56}
+                  height={56}
+                  loading="lazy"
+                  className="h-full w-full object-cover object-top grayscale contrast-[1.08]"
+                />
+              </div>
+              <p className="font-mono text-[12px] text-on-dark-muted">
+                Open for software engineering roles &amp; project collaborations
+              </p>
+            </div>
+
+            <h2 className="mt-6 font-display text-[clamp(2.4rem,6vw,5.25rem)] font-medium leading-[0.98] tracking-[-0.04em] text-on-dark">
+              Let&apos;s build something concrete.
             </h2>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300">
-              Siap mempresentasikan keempat proyek secara langsung dan mendiskusikan kolaborasi
-              rekayasa web berbasis AI.
-            </p>
-            <div className="mt-5 lg:mt-6">
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3.5">
+            <Magnetic strength={0.2}>
               <a
-                href={profile.identity.cvPath}
-                download
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-white px-6 text-xs font-bold text-ink transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                href={`mailto:${profile.contact.email}`}
+                className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-on-dark px-7 text-[14px] font-medium text-ink transition-colors duration-200 hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Unduh CV Baru (PDF)</span>
+                Email Jovanka
+              </a>
+            </Magnetic>
+
+            <button
+              type="button"
+              onClick={handleCopyEmail}
+              className={`inline-flex min-h-[52px] items-center justify-center rounded-full border px-6 text-[13.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark ${
+                copyState === 'copied'
+                  ? 'border-accent-light bg-accent text-white'
+                  : 'border-border-dark bg-obsidian-surface text-on-dark hover:border-on-dark'
+              }`}
+            >
+              {copyState === 'copied'
+                ? 'Email copied'
+                : copyState === 'error'
+                  ? 'Copy failed'
+                  : 'Copy email'}
+            </button>
+
+            <span role="status" aria-live="polite" className="sr-only">
+              {copyState === 'copied'
+                ? 'Email address copied to clipboard.'
+                : copyState === 'error'
+                  ? 'Could not copy automatically. Use the email link directly.'
+                  : ''}
+            </span>
+          </div>
+        </div>
+
+        {/* Bottom Utility Metadata & Copyright Block */}
+        <div>
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-5">
+            <p className="font-mono text-[11px] text-on-dark-muted">Direct contact</p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14.5px] text-on-dark">
+              <a
+                href={`mailto:${profile.contact.email}`}
+                className="inline-flex min-h-[44px] items-center break-all underline-offset-4 hover:text-accent-light hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark sm:break-normal"
+              >
+                {profile.contact.email}
+              </a>
+              <a
+                href={profile.contact.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-accent-light hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
+              >
+                {profile.contact.githubHandle}
               </a>
             </div>
           </div>
 
-          <div className="space-y-2 lg:col-span-4 lg:space-y-2.5">
-            <p className="font-mono text-[11px] font-bold tracking-[0.12em] text-zinc-400">
-              KONTAK PUBLIK AMAN PRIVASI
-            </p>
-            <ul className="space-y-1.5 text-sm text-zinc-200 lg:space-y-2">
-              <li>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-                  <a
-                    href={`mailto:${profile.contact.email}`}
-                    className="inline-flex min-h-[44px] items-center gap-2.5 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    <Mail className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-                    <span className="break-all sm:break-normal">{profile.contact.email}</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 font-mono text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
-                      copyState === 'copied'
-                        ? 'border-white bg-white text-ink'
-                        : 'border-zinc-500 bg-zinc-900/80 text-zinc-100 hover:border-white hover:bg-zinc-800'
-                    }`}
-                  >
-                    {copyState === 'copied' ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>
-                      {copyState === 'copied'
-                        ? 'Email tersalin'
-                        : copyState === 'error'
-                          ? 'Salin manual'
-                          : 'Salin Email'}
-                    </span>
-                  </button>
-                  <span role="status" aria-live="polite" className="sr-only">
-                    {copyState === 'copied'
-                      ? 'Email tersalin ke papan klip.'
-                      : copyState === 'error'
-                        ? 'Gagal menyalin otomatis. Salin email secara manual dari tautan di samping.'
-                        : ''}
-                  </span>
-                </div>
-              </li>
-              <li>
-                <a
-                  href={profile.contact.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-2.5 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-                  <span>{profile.contact.githubHandle}</span>
-                </a>
-              </li>
-              <li className="pt-1 font-mono text-xs text-zinc-300">
-                {profile.contact.phoneDisplay} ({profile.contact.phoneNote})
-              </li>
-              <li className="text-xs text-zinc-400">{profile.contact.location}</li>
-            </ul>
+          <div className="lg:col-span-3">
+            <p className="font-mono text-[11px] text-on-dark-muted">Resume</p>
+            <div className="mt-2.5">
+              <a
+                href={profile.identity.cvPath}
+                download
+                className="inline-flex min-h-[44px] items-center text-[14.5px] text-on-dark underline decoration-border-dark underline-offset-[6px] transition-colors hover:text-accent-light hover:decoration-accent-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
+              >
+                Download CV (PDF)
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-col lg:col-span-3 lg:items-end">
-            <p className="font-display text-[64px] font-bold leading-none tracking-[-0.04em] text-white/90 sm:text-[72px]">
-              {profile.identity.monogram}
-            </p>
-            <p className="mt-2 font-mono text-[11px] text-zinc-400 lg:text-right">
-              Arsitektur Statis · Auto-Rebuild CV PDF
+          <div className="lg:col-span-4 lg:text-right">
+            <p className="font-mono text-[11px] text-on-dark-muted">Local time</p>
+            <p className="mt-2.5 inline-flex min-h-[44px] items-center font-mono text-[13.5px] text-on-dark tabular-nums">
+              {localTime} WIB · {profile.contact.location}
             </p>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col justify-between gap-2 font-mono text-[11px] text-zinc-400 sm:mt-6 sm:flex-row sm:items-center">
-          <p>&copy; 2026 {profile.identity.fullName} · Portofolio 3D &amp; Orkestrasi AI</p>
-          <p>{profile.contact.location}</p>
+          <div className="mt-10 flex flex-col justify-between gap-2 border-t border-border-dark pt-6 font-mono text-[11.5px] text-on-dark-muted sm:flex-row sm:items-center">
+            <p>&copy; 2026 {profile.identity.fullName}</p>
+            <p>{profile.identity.roleTag}</p>
+          </div>
         </div>
       </div>
     </footer>

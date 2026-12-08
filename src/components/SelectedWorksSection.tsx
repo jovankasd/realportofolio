@@ -1,244 +1,295 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { Project } from '../schemas/content';
+import type { ProfileData, Project } from '../schemas/content';
+import { Magnetic } from './Magnetic';
+import { ProjectVisualPreview } from './ProjectVisualPreview';
+import { TransitionLink } from './TransitionLink';
 
 export interface SelectedWorksSectionProps {
   projects: Project[];
+  profile: ProfileData;
 }
 
-interface CardThemeTokens {
-  surface: string;
-  meta: string;
-  subtitle: string;
-  divider: string;
-  cta: string;
-  frameBg: string;
-  tick: string;
-  slotText: string;
-  slotHint: string;
-}
-
-const DARK_CARD_BASE: Omit<CardThemeTokens, 'surface'> = {
-  meta: 'text-zinc-400',
-  subtitle: 'text-zinc-300',
-  divider: 'border-zinc-800/90',
-  cta: 'text-white',
-  frameBg: 'border-zinc-700/80 bg-[#0D0D11]',
-  tick: 'border-zinc-500 group-hover:border-zinc-300',
-  slotText: 'text-zinc-200',
-  slotHint: 'text-zinc-400',
-};
-
-const LIGHT_CARD_BASE: Omit<CardThemeTokens, 'surface' | 'frameBg' | 'divider'> = {
-  meta: 'text-ink-secondary',
-  subtitle: 'text-ink-secondary',
-  cta: 'text-ink',
-  tick: 'border-zinc-400 group-hover:border-ink',
-  slotText: 'text-ink',
-  slotHint: 'text-ink-muted',
-};
-
-const CARD_THEME_STYLES: Record<Project['cardTheme'], CardThemeTokens> = {
-  carbon: {
-    ...DARK_CARD_BASE,
-    surface: 'border-zinc-800 bg-gradient-to-b from-[#1A1A20] to-[#111115] text-white',
-  },
-  graphite: {
-    ...DARK_CARD_BASE,
-    surface: 'border-zinc-700/75 bg-gradient-to-b from-[#1E1E25] to-[#131318] text-white',
-  },
-  white: {
-    ...LIGHT_CARD_BASE,
-    surface: 'border-line-light bg-white text-ink',
-    divider: 'border-line-light',
-    frameBg: 'border-zinc-300 bg-[#F4F4F5]',
-  },
-  mist: {
-    ...LIGHT_CARD_BASE,
-    surface: 'border-line-light bg-[#F4F4F5] text-ink',
-    divider: 'border-zinc-300/80',
-    frameBg: 'border-zinc-300 bg-white',
-  },
-};
-
-const CORNER_TICKS = [
-  'left-2.5 top-2.5 border-l border-t',
-  'right-2.5 top-2.5 border-r border-t',
-  'bottom-2.5 left-2.5 border-b border-l',
-  'bottom-2.5 right-2.5 border-b border-r',
-] as const;
-
-export function SelectedWorksSection({ projects }: SelectedWorksSectionProps) {
+export function SelectedWorksSection({ projects, profile }: SelectedWorksSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const quickXRef = useRef<((value: number) => void) | null>(null);
+  const quickYRef = useRef<((value: number) => void) | null>(null);
+
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [lastActiveIndex, setLastActiveIndex] = useState(0);
+  const [isPointerFine, setIsPointerFine] = useState(false);
 
   const featured = projects.filter((project) => project.isFeatured).slice(0, 4);
   const visibleProjects = featured.length > 0 ? featured : projects.slice(0, 4);
-  const headingText =
-    visibleProjects.length === 4
-      ? 'Empat Karya Nyata yang Sudah Dibangun'
-      : `${visibleProjects.length} Karya Nyata yang Sudah Dibangun`;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (!gridRef.current || visibleProjects.length === 0) return;
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setIsPointerFine(fine);
+
+    if (reduced) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
-      gsap.from('[data-work-card]', {
-        y: 18,
+      gsap.from('[data-work-reveal]', {
+        y: 20,
         opacity: 0,
-        duration: 0.55,
+        duration: 0.65,
         stagger: 0.08,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
-          trigger: gridRef.current,
-          start: 'top 84%',
+          trigger: sectionRef.current,
+          start: 'top 80%',
           once: true,
         },
       });
+
+      if (fine && previewRef.current) {
+        quickXRef.current = gsap.quickTo(previewRef.current, 'x', {
+          duration: 0.48,
+          ease: 'power3.out',
+        });
+        quickYRef.current = gsap.quickTo(previewRef.current, 'y', {
+          duration: 0.48,
+          ease: 'power3.out',
+        });
+      }
     }, sectionRef);
 
-    return () => ctx.revert();
+    return () => {
+      quickXRef.current = null;
+      quickYRef.current = null;
+      ctx.revert();
+    };
   }, [visibleProjects.length]);
+
+  const handleListMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!isPointerFine || !previewRef.current) return;
+    const width = 396;
+    const height = 278;
+    const preferRightX = event.clientX + 28;
+    const rawX =
+      preferRightX + width <= window.innerWidth - 24
+        ? preferRightX
+        : event.clientX - width - 28;
+    const targetX = Math.min(Math.max(rawX, 24), window.innerWidth - width - 24);
+    const targetY = Math.min(Math.max(event.clientY - height / 2, 88), window.innerHeight - height - 24);
+    if (quickXRef.current && quickYRef.current) {
+      quickXRef.current(targetX);
+      quickYRef.current(targetY);
+    } else {
+      previewRef.current.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+    }
+  };
+
+  const handleActivateRow = (index: number) => {
+    setHoveredIndex(index);
+    setLastActiveIndex(index);
+  };
+
+  const isPreviewVisible = hoveredIndex !== null && isPointerFine;
+  const activeReelIndex = hoveredIndex ?? lastActiveIndex;
 
   return (
     <section
       ref={sectionRef}
-      id="karya"
-      aria-labelledby="selected-works-heading"
-      className="scroll-mt-0 bg-carbon-stage px-5 pb-16 pt-24 text-white sm:px-8 lg:px-12 xl:flex xl:max-h-[1080px] xl:min-h-[100dvh] xl:flex-col xl:justify-center xl:pb-8 xl:pt-[84px] wide:pb-10 wide:pt-24"
+      id="work"
+      aria-labelledby="selected-work-heading"
+      className="bg-canvas px-5 py-20 text-ink sm:px-8 lg:px-12 lg:py-28"
     >
-      <div className="mx-auto w-full max-w-[1296px]">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[11px] font-bold tracking-[0.12em] text-zinc-400">
-              SELECTED WORKS · REKAM JEJAK NYATA GITHUB
+      <div className="mx-auto w-full max-w-[1380px]">
+        {/* Editorial Intro Statement */}
+        <div
+          data-work-reveal
+          className="grid grid-cols-1 gap-8 border-b border-border pb-16 lg:grid-cols-12 lg:items-end lg:gap-12 lg:pb-24"
+        >
+          <p className="font-display text-[26px] font-medium leading-[1.2] tracking-[-0.025em] text-ink sm:text-[34px] lg:col-span-8 lg:text-[42px]">
+            {profile.identity.statementLead}{' '}
+            <span className="font-editorial text-[1.15em] font-normal italic text-ink">
+              {profile.identity.statementAccent}
+            </span>{' '}
+            {profile.identity.statementTail}
+          </p>
+
+          <div className="flex flex-col items-start justify-between gap-6 lg:col-span-4">
+            <p className="text-[15px] leading-[1.65] text-ink-secondary">
+              {profile.identity.statementNote}
             </p>
+            <Magnetic strength={0.2}>
+              <a
+                href="#about"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-full border border-ink bg-transparent px-6 text-[13.5px] font-medium text-ink transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                About my approach
+              </a>
+            </Magnetic>
+          </div>
+        </div>
+
+        {/* Selected Work Header */}
+        <div
+          data-work-reveal
+          className="mt-16 flex flex-wrap items-end justify-between gap-4 lg:mt-24"
+        >
+          <div className="flex items-baseline gap-3">
             <h2
-              id="selected-works-heading"
-              className="mt-1.5 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.01em] text-white sm:text-[34px] wide:text-[40px]"
+              id="selected-work-heading"
+              className="font-display text-[28px] font-medium tracking-[-0.03em] text-ink sm:text-[36px]"
             >
-              {headingText}
+              Selected work
             </h2>
+            <span className="font-mono text-[13px] text-ink-muted tabular-nums">
+              ({String(visibleProjects.length).padStart(2, '0')})
+            </span>
           </div>
 
-          <a
-            href="https://github.com/jovankasd"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full border border-zinc-500 bg-zinc-900/75 px-5 font-mono text-xs font-semibold tracking-[0.06em] text-zinc-100 transition-colors hover:border-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:self-auto"
+          <TransitionLink
+            to="/work"
+            transitionLabel="All Work"
+            className="inline-flex min-h-[44px] items-center font-mono text-[12.5px] font-medium text-ink underline decoration-border-strong underline-offset-[6px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            <span>GITHUB.COM/JOVANKASD</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+            View full archive ({projects.length})
+          </TransitionLink>
         </div>
 
+        {/* Desktop Interactive Hairline Index + Cursor-Tracking Floating Visual Plate */}
         <div
-          ref={gridRef}
-          className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 wide:mt-7 wide:gap-5"
+          ref={listRef}
+          onMouseMove={handleListMouseMove}
+          onMouseLeave={() => setHoveredIndex(null)}
+          className="relative mt-8 hidden lg:block"
         >
-          {visibleProjects.map((project) => {
-            const theme = CARD_THEME_STYLES[project.cardTheme];
-            const hasValidThumbnail = Boolean(project.thumbnailPath) && !failedThumbnails[project.slug];
+          <div className="border-t border-border">
+            {visibleProjects.map((project, index) => {
+              const isRowActive = hoveredIndex === index;
+              const isDimmed = hoveredIndex !== null && hoveredIndex !== index;
 
-            return (
-              <article key={project.slug} data-work-card className="flex flex-col">
-                <Link
-                  to={`/proyek/${project.slug}`}
-                  className={`group flex flex-1 flex-col justify-between rounded-2xl border p-3.5 wide:p-4 motion-safe:transition-all motion-safe:duration-300 motion-safe:hover:-translate-y-1.5 hover:shadow-[0_20px_44px_rgba(0,0,0,0.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${theme.surface}`}
+              return (
+                <article
+                  key={project.slug}
+                  data-work-reveal
+                  className="border-b border-border"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] font-semibold">
-                      <span className={theme.meta}>{project.number}</span>
-                      <span className={theme.meta}>{project.demoNote}</span>
-                    </div>
+                  <TransitionLink
+                    to={`/work/${project.slug}`}
+                    transitionLabel={project.title}
+                    onMouseEnter={() => handleActivateRow(index)}
+                    onFocus={() => handleActivateRow(index)}
+                    onBlur={() => setHoveredIndex(null)}
+                    className={`group grid grid-cols-12 items-center gap-6 py-9 transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
+                      isDimmed ? 'opacity-45' : 'opacity-100'
+                    }`}
+                  >
+                    <span className="col-span-1 font-mono text-[13px] font-medium text-ink-muted tabular-nums transition-colors group-hover:text-accent">
+                      {project.number}
+                    </span>
 
-                    <div
-                      className={`relative mt-2.5 aspect-[16/10] w-full overflow-hidden rounded-xl border ${theme.frameBg}`}
-                    >
-                      {hasValidThumbnail ? (
-                        <img
-                          src={project.thumbnailPath}
-                          alt={`Pratinjau halaman depan ${project.title}`}
-                          loading="lazy"
-                          decoding="async"
-                          onError={() =>
-                            setFailedThumbnails((prev) =>
-                              prev[project.slug] ? prev : { ...prev, [project.slug]: true },
-                            )
-                          }
-                          className="h-full w-full object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.03]"
-                        />
-                      ) : (
-                        <div
-                          data-testid="project-thumbnail-placeholder"
-                          className="relative flex h-full w-full flex-col items-center justify-center px-4 text-center"
-                        >
-                          {CORNER_TICKS.map((cornerClass) => (
-                            <span
-                              key={cornerClass}
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute h-2.5 w-2.5 transition-colors ${cornerClass} ${theme.tick}`}
-                            />
-                          ))}
-                          <p className={`text-[11px] font-semibold leading-snug ${theme.slotText}`}>
-                            Slot Foto Halaman Depan Proyek
-                          </p>
-                          <p
-                            className={`mt-1 font-mono text-[9.5px] font-medium tracking-[0.06em] ${theme.slotHint}`}
-                          >
-                            16:10 · Pratinjau Beranda
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-3">
-                      <h3 className="font-display text-[18px] font-bold leading-[1.15] tracking-[-0.01em] wide:text-[20px]">
-                        {project.title.toUpperCase()}
-                      </h3>
-                      <p
-                        className={`mt-1 line-clamp-1 font-mono text-[10px] font-bold tracking-[0.06em] ${theme.subtitle}`}
+                    <div className="col-span-6">
+                      <h3
+                        className={`font-display text-[36px] font-medium leading-[1.08] tracking-[-0.03em] text-ink transition-transform duration-300 ease-out xl:text-[44px] ${
+                          isRowActive ? 'translate-x-3' : 'translate-x-0'
+                        }`}
                       >
-                        {project.subtitle}
+                        {project.title}
+                      </h3>
+                      <p className="mt-1.5 text-[14px] text-ink-secondary">{project.subtitle}</p>
+                    </div>
+
+                    <div className="col-span-3">
+                      <p className="text-[13.5px] font-medium text-ink">{project.category}</p>
+                      <p className="mt-1 truncate font-mono text-[11.5px] text-ink-muted">
+                        {project.stack.slice(0, 3).join(' · ')}
                       </p>
                     </div>
-                  </div>
 
-                  <div className={`mt-3 border-t pt-2.5 wide:mt-4 wide:pt-3 ${theme.divider}`}>
-                    <p
-                      className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-[0.04em] underline-offset-4 group-hover:underline ${theme.cta}`}
-                    >
-                      <span>Buka Studi Kasus</span>
-                      <ArrowUpRight
-                        className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5"
-                        aria-hidden="true"
-                      />
-                    </p>
+                    <div className="col-span-2 flex flex-col items-end text-right font-mono text-[12px] tabular-nums">
+                      <span className="text-ink">{project.year ?? '2026'}</span>
+                      <span className="mt-1 text-ink-muted">{project.demoNote}</span>
+                    </div>
+                  </TransitionLink>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Cursor-following visual reel (Desktop fine-pointer only) */}
+          <div
+            ref={previewRef}
+            aria-hidden="true"
+            data-testid="floating-project-preview"
+            className={`pointer-events-none fixed left-0 top-0 z-30 w-[396px] overflow-hidden rounded-[4px] border border-border-dark bg-obsidian p-2 shadow-[0_28px_72px_rgba(17,18,20,0.28)] transition-opacity duration-200 ${
+              isPreviewVisible ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <div className="relative h-[236px] w-full overflow-hidden rounded-[2px]">
+              <div
+                className="h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ transform: `translateY(-${activeReelIndex * 100}%)` }}
+              >
+                {visibleProjects.map((project) => (
+                  <div key={project.slug} className="h-full w-full">
+                    <ProjectVisualPreview
+                      project={project}
+                      size="compact"
+                      decorative
+                      className="h-full w-full border-0"
+                    />
                   </div>
-                </Link>
-              </article>
-            );
-          })}
+                ))}
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between px-1 font-mono text-[10.5px] text-on-dark-muted tabular-nums">
+              <span>
+                {visibleProjects[activeReelIndex]?.number ?? '01'} /{' '}
+                {String(visibleProjects.length).padStart(2, '0')}
+              </span>
+              <span className="font-medium text-accent-light">Open case study -&gt;</span>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 border-t border-line-dark/90 pt-4 sm:flex-row sm:items-center wide:mt-6 wide:pt-5">
-          <p className="font-mono text-xs leading-relaxed text-zinc-400">
-            {projects.length} Studi Kasus Terkurasi · Klik proyek untuk membedah arsitektur lengkap
-          </p>
-          <Link
-            to="/proyek"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-zinc-500 bg-white px-5 text-xs font-bold text-ink transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            Lihat Arsip Lengkap
-          </Link>
+        {/* Mobile & Tablet Editorial Stacked Showcase */}
+        <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-2 lg:hidden">
+          {visibleProjects.map((project) => (
+            <article key={project.slug} className="flex flex-col">
+              <TransitionLink
+                to={`/work/${project.slug}`}
+                transitionLabel={project.title}
+                className="group flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+              >
+                <ProjectVisualPreview
+                  project={project}
+                  size="compact"
+                  decorative
+                  className="transition-transform duration-300 ease-out group-hover:-translate-y-0.5"
+                />
+
+                <div className="mt-4 flex items-center justify-between gap-3 border-b border-border pb-2.5 font-mono text-[11px] text-ink-muted tabular-nums">
+                  <span className="truncate">
+                    {project.number} · {project.category}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap">{project.demoNote}</span>
+                </div>
+
+                <h3 className="mt-3 font-display text-[24px] font-medium leading-[1.15] tracking-[-0.025em] text-ink transition-colors group-hover:text-accent">
+                  {project.title}
+                </h3>
+
+                <p className="mt-2 line-clamp-2 text-[14px] leading-[1.6] text-ink-secondary">
+                  {project.summary}
+                </p>
+
+                <p className="mt-3 font-mono text-[11.5px] text-ink-muted">
+                  {project.stack.slice(0, 4).join(' · ')}
+                </p>
+              </TransitionLink>
+            </article>
+          ))}
         </div>
       </div>
     </section>

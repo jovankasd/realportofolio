@@ -1,6 +1,9 @@
-import { Menu, X } from 'lucide-react';
+import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { profileData } from '../schemas/content';
+import { Magnetic } from './Magnetic';
+import { TransitionLink } from './TransitionLink';
 
 export interface NavbarProps {
   hasCertifications: boolean;
@@ -13,42 +16,52 @@ interface NavItem {
 }
 
 const BASE_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Beranda', hash: '#beranda' },
-  { label: 'Karya Pilihan', hash: '#karya' },
-  { label: 'Proses AI', hash: '#proses' },
-  { label: 'Profil', hash: '#profil' },
+  { label: 'Work', hash: '#work' },
+  { label: 'About', hash: '#about' },
+  { label: 'Contact', hash: '#contact' },
 ];
 
-export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: NavbarProps) {
+export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }: NavbarProps) {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
-  const [activeHash, setActiveHash] = useState('#beranda');
-  const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const [showFloatingOrb, setShowFloatingOrb] = useState(false);
+  const [activeHash, setActiveHash] = useState('#top');
+
+  const orbButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
+  const drawerCurveRef = useRef<SVGPathElement>(null);
+  const drawerBackdropRef = useRef<HTMLDivElement>(null);
+
   const isHome = location.pathname === '/';
 
   const navItems: NavItem[] = hasCertifications
-    ? [...BASE_NAV_ITEMS, { label: 'Sertifikasi', hash: '#sertifikasi' }]
+    ? [
+        BASE_NAV_ITEMS[0],
+        BASE_NAV_ITEMS[1],
+        { label: 'Certifications', hash: '#certifications' },
+        BASE_NAV_ITEMS[2],
+      ]
     : [...BASE_NAV_ITEMS];
 
+  // Show floating magnetic orb once user scrolls past Hero top bar
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-        toggleButtonRef.current?.focus();
-      }
+    if (typeof window === 'undefined') return;
+    const onScroll = () => {
+      setShowFloatingOrb(window.scrollY > 110);
     };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
+  // Track visible section on Home for active dot indicator
   useEffect(() => {
     if (!isHome) return;
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
 
-    const sectionIds = ['beranda', 'karya', 'proses', 'profil', 'sertifikasi', 'kontak'];
+    const sectionIds = ['top', 'work', 'about', 'certifications', 'contact'];
     const observed = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
@@ -62,10 +75,9 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
 
         if (!visible) return;
-        const nextHash = `#${visible.target.id}`;
-        setActiveHash(nextHash);
+        setActiveHash(`#${visible.target.id}`);
       },
-      { rootMargin: '-30% 0px -45% 0px', threshold: [0.15, 0.4, 0.7] },
+      { rootMargin: '-25% 0px -50% 0px', threshold: [0.1, 0.35, 0.6] },
     );
 
     for (const el of observed) {
@@ -75,92 +87,395 @@ export function Navbar({ hasCertifications, brandName = 'JOVANKA S.D.' }: Navbar
     return () => observer.disconnect();
   }, [isHome]);
 
-  const closeMenu = () => setIsOpen(false);
+  // Animate Curved Obsidian Side Drawer open + Escape key handling
+  useEffect(() => {
+    if (!isOpen) return;
 
-  const renderHashAnchor = (hash: string, label: string, className: string, onClick?: () => void) =>
-    isHome ? (
-      <a key={hash} href={hash} onClick={onClick} className={className}>
-        {label}
-      </a>
-    ) : (
-      <Link key={hash} to={`/${hash}`} onClick={onClick} className={className}>
-        {label}
-      </Link>
-    );
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    orbButtonRef.current?.focus();
 
-  const renderNavLink = (item: NavItem, mobile = false) => {
-    const isActive = isHome && activeHash === item.hash;
-    const baseClass = mobile
-      ? `flex min-h-[44px] items-center rounded-xl px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          isActive ? 'bg-surface-muted font-semibold text-ink' : 'font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink'
-        }`
-      : `inline-flex min-h-[40px] items-center rounded-full px-3 lg:px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          isActive
-            ? 'bg-ink font-semibold text-white'
-            : 'font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink'
-        }`;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        if (showFloatingOrb) {
+          orbButtonRef.current?.focus();
+        } else {
+          mobileTriggerRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
 
-    return renderHashAnchor(item.hash, item.label, baseClass, () => {
-      if (isHome) setActiveHash(item.hash);
-      if (mobile) closeMenu();
-    });
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let ctx: gsap.Context | null = null;
+    if (!reduced && drawerPanelRef.current) {
+      ctx = gsap.context(() => {
+        if (drawerBackdropRef.current) {
+          gsap.fromTo(
+            drawerBackdropRef.current,
+            { opacity: 0 },
+            { opacity: 1, duration: 0.35, ease: 'power2.out' },
+          );
+        }
+
+        gsap.fromTo(
+          drawerPanelRef.current,
+          { xPercent: 100 },
+          { xPercent: 0, duration: 0.65, ease: 'power4.out' },
+        );
+
+        if (drawerCurveRef.current) {
+          gsap.fromTo(
+            drawerCurveRef.current,
+            { attr: { d: 'M100 0 L100 800 Q-40 400 100 0 Z' } },
+            {
+              attr: { d: 'M100 0 L100 800 Q100 400 100 0 Z' },
+              duration: 0.72,
+              ease: 'power4.out',
+            },
+          );
+        }
+
+        gsap.fromTo(
+          '[data-drawer-link]',
+          { x: 36, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.48,
+            stagger: 0.055,
+            delay: 0.12,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+        );
+      }, drawerPanelRef);
+    }
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      ctx?.revert();
+    };
+  }, [isOpen, showFloatingOrb]);
+
+  const closeDrawer = () => {
+    setIsOpen(false);
+    if (showFloatingOrb) {
+      orbButtonRef.current?.focus();
+    } else {
+      mobileTriggerRef.current?.focus();
+    }
   };
 
-  const contactClass =
-    'inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/20 bg-ink px-5 text-[13px] font-semibold text-white shadow-[0_8px_24px_rgba(9,9,11,0.16)] transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+  const renderTopLink = (item: NavItem) => {
+    const isActive = isHome && activeHash === item.hash;
+    const linkClass = `group relative inline-flex min-h-[44px] items-center px-1.5 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink ${
+      isActive ? 'text-ink' : 'text-ink-secondary hover:text-ink'
+    }`;
+
+    const inner = (
+      <>
+        <span>{item.label}</span>
+        <span
+          aria-hidden="true"
+          className={`absolute bottom-2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-accent transition-transform duration-200 ${
+            isActive ? 'scale-100' : 'scale-0 group-hover:scale-100'
+          }`}
+        />
+      </>
+    );
+
+    const handleClick = () => {
+      if (isHome) setActiveHash(item.hash);
+    };
+
+    const useLocalAnchor = isHome || item.hash === '#contact';
+
+    return (
+      <Magnetic key={item.hash} strength={0.22}>
+        {useLocalAnchor ? (
+          <a href={item.hash} onClick={handleClick} className={linkClass}>
+            {inner}
+          </a>
+        ) : (
+          <TransitionLink
+            to={`/${item.hash}`}
+            transitionLabel="Home"
+            onClick={handleClick}
+            className={linkClass}
+          >
+            {inner}
+          </TransitionLink>
+        )}
+      </Magnetic>
+    );
+  };
+
+  const renderDrawerLink = (item: NavItem & { isHomeRoute?: boolean }) => {
+    const isActive = item.isHomeRoute
+      ? isHome && activeHash === '#top'
+      : isHome && activeHash === item.hash;
+
+    const linkClass =
+      'group relative flex min-h-[58px] items-center gap-4 py-2 font-display text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-on-dark transition-all duration-200 hover:translate-x-2 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-on-dark sm:text-[44px]';
+
+    const inner = (
+      <>
+        <span
+          aria-hidden="true"
+          className={`h-2 w-2 shrink-0 rounded-full transition-all duration-200 ${
+            isActive
+              ? 'scale-100 bg-accent-light'
+              : 'scale-0 bg-on-dark group-hover:scale-100 group-hover:bg-accent-light'
+          }`}
+        />
+        <span>{item.label}</span>
+      </>
+    );
+
+    const handleClick = () => {
+      if (isHome && !item.isHomeRoute) setActiveHash(item.hash);
+      setIsOpen(false);
+    };
+
+    if (item.isHomeRoute) {
+      return isHome ? (
+        <a key="home" href="#top" data-drawer-link onClick={handleClick} className={linkClass}>
+          {inner}
+        </a>
+      ) : (
+        <TransitionLink
+          key="home"
+          to="/"
+          transitionLabel="Home"
+          data-drawer-link
+          onClick={handleClick}
+          className={linkClass}
+        >
+          {inner}
+        </TransitionLink>
+      );
+    }
+
+    const useLocalAnchor = isHome || item.hash === '#contact';
+
+    return useLocalAnchor ? (
+      <a key={item.hash} href={item.hash} data-drawer-link onClick={handleClick} className={linkClass}>
+        {inner}
+      </a>
+    ) : (
+      <TransitionLink
+        key={item.hash}
+        to={`/${item.hash}`}
+        transitionLabel={item.label}
+        data-drawer-link
+        onClick={handleClick}
+        className={linkClass}
+      >
+        {inner}
+      </TransitionLink>
+    );
+  };
+
+  const orbVisible = showFloatingOrb || isOpen;
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 mx-auto w-full max-w-[1296px] px-4 pt-3.5 sm:px-8 md:pt-5 lg:px-12">
-      <nav aria-label="Navigasi utama" className="flex items-center justify-between gap-2 lg:gap-4">
-        <Link
-          to="/"
-          className="pointer-events-auto inline-flex min-h-[44px] items-center rounded-full border border-zinc-300/90 bg-white/92 px-4 text-xs font-bold tracking-[0.08em] text-ink shadow-[0_8px_24px_rgba(9,9,11,0.08)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:text-sm"
+    <>
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+
+      {/* Non-sticky Studio Hero Header (sits transparently over full-bleed Hero on home and scrolls away naturally) */}
+      <header
+        className={`z-40 w-full ${
+          isHome ? 'absolute inset-x-0 top-0 bg-transparent' : 'relative bg-canvas'
+        }`}
+      >
+        <nav
+          aria-label="Primary navigation"
+          className="mx-auto flex h-20 w-full max-w-[1380px] items-center justify-between px-5 sm:px-8 md:h-24 lg:px-12"
         >
-          {brandName}
-        </Link>
+          <Magnetic strength={0.14}>
+            <TransitionLink
+              to="/"
+              transitionLabel="Home"
+              className="group inline-flex min-h-[44px] items-center gap-2 text-[14.5px] font-medium tracking-[-0.02em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-block font-mono text-[13px] text-ink-muted transition-transform duration-500 ease-[cubic-bezier(0.76,0,0.24,1)] motion-safe:group-hover:rotate-[360deg] group-hover:text-accent"
+              >
+                &copy;
+              </span>
+              <span className="relative inline-flex h-[1.35em] overflow-hidden">
+                <span className="block transition-transform duration-500 ease-[cubic-bezier(0.76,0,0.24,1)] motion-safe:group-hover:-translate-y-full">
+                  Code by Jovanka
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-full block whitespace-nowrap transition-transform duration-500 ease-[cubic-bezier(0.76,0,0.24,1)] motion-safe:group-hover:-translate-y-full"
+                >
+                  {brandName}
+                </span>
+              </span>
+            </TransitionLink>
+          </Magnetic>
 
-        <div className="pointer-events-auto hidden items-center gap-1 rounded-full border border-zinc-300/90 bg-white/92 p-1 shadow-[0_8px_24px_rgba(9,9,11,0.08)] backdrop-blur-md md:flex">
-          {navItems.map((item) => renderNavLink(item))}
-        </div>
+          <div className="hidden items-center gap-7 md:flex">
+            {navItems.map((item) => renderTopLink(item))}
+            <Magnetic strength={0.18}>
+              <a
+                href={profileData.identity.cvPath}
+                download
+                className="inline-flex min-h-[40px] items-center rounded-[4px] border border-border-strong px-3.5 font-mono text-[12px] font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                Resume PDF
+              </a>
+            </Magnetic>
+          </div>
 
-        <div className="pointer-events-auto hidden md:block">
-          {renderHashAnchor('#kontak', 'Hubungi', contactClass)}
-        </div>
+          <button
+            ref={mobileTriggerRef}
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls="studio-nav-drawer"
+            aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => setIsOpen((prev) => !prev)}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[14px] font-medium text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink md:hidden"
+          >
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <span>Menu</span>
+          </button>
+        </nav>
+      </header>
 
-        <button
-          ref={toggleButtonRef}
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls="mobile-nav-menu"
-          aria-label={isOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-          onClick={() => setIsOpen((prev) => !prev)}
-          className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border border-zinc-300/90 bg-white/95 px-4 text-xs font-semibold text-ink shadow-[0_8px_24px_rgba(9,9,11,0.08)] backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:hidden"
-        >
-          <span>Menu</span>
-          {isOpen ? (
-            <X className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Menu className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-      </nav>
+      {/* Floating Magnetic Menu Orb (pops in cleanly once scrolled past top bar) */}
+      <div
+        data-testid="floating-menu-orb-wrap"
+        className={`fixed right-5 top-5 z-[60] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:right-8 sm:top-7 ${
+          orbVisible
+            ? 'scale-100 opacity-100'
+            : 'pointer-events-none scale-0 opacity-0'
+        }`}
+      >
+        <Magnetic strength={0.3}>
+          <button
+            ref={orbButtonRef}
+            type="button"
+            tabIndex={orbVisible ? 0 : -1}
+            aria-expanded={isOpen}
+            aria-controls="studio-nav-drawer"
+            aria-label={isOpen ? 'Close floating navigation menu' : 'Open floating navigation menu'}
+            onClick={() => setIsOpen((prev) => !prev)}
+            className={`group relative flex h-[56px] w-[56px] items-center justify-center rounded-full border shadow-[0_14px_36px_rgba(17,18,20,0.24)] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:h-[64px] sm:w-[64px] ${
+              isOpen
+                ? 'border-accent bg-accent text-white'
+                : 'border-border-dark bg-obsidian text-on-dark hover:border-accent hover:bg-accent hover:text-white'
+            }`}
+          >
+            <span className="relative flex h-4 w-5 flex-col items-center justify-center">
+              <span
+                aria-hidden="true"
+                className={`block h-[1.5px] w-5 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] ${
+                  isOpen ? 'translate-y-[0.75px] rotate-45' : '-translate-y-[3.5px]'
+                }`}
+              />
+              <span
+                aria-hidden="true"
+                className={`block h-[1.5px] w-5 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] ${
+                  isOpen ? '-translate-y-[0.75px] -rotate-45' : 'translate-y-[3.5px]'
+                }`}
+              />
+            </span>
+          </button>
+        </Magnetic>
+      </div>
 
-      {isOpen && (
-        <div
-          id="mobile-nav-menu"
-          className="pointer-events-auto mt-2.5 rounded-2xl border border-line-light bg-white/96 p-3 shadow-xl backdrop-blur-md md:hidden"
-        >
-          <div className="flex flex-col gap-1">
-            {navItems.map((item) => renderNavLink(item, true))}
-            {renderHashAnchor(
-              '#kontak',
-              'Hubungi',
-              'mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-              closeMenu,
-            )}
+      {/* Curved Obsidian Side Drawer */}
+      {isOpen ? (
+        <div className="fixed inset-0 z-[55] flex justify-end">
+          <div
+            ref={drawerBackdropRef}
+            aria-hidden="true"
+            onClick={closeDrawer}
+            className="fixed inset-0 bg-obsidian/45"
+          />
+
+          <div
+            ref={drawerPanelRef}
+            id="studio-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Studio navigation"
+            className="relative z-10 flex h-full w-full flex-col justify-between bg-obsidian px-8 pb-10 pt-8 text-on-dark sm:w-[460px] sm:px-14 sm:pb-12 sm:pt-12"
+          >
+            {/* Dynamic Curved SVG Left Edge (morphs curved -> straight on slide-in) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 100 800"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute -left-[99px] top-0 hidden h-full w-[100px] fill-obsidian sm:block"
+            >
+              <path ref={drawerCurveRef} d="M100 0 L100 800 Q100 400 100 0 Z" />
+            </svg>
+
+            <div>
+              <div className="flex items-center justify-between border-b border-border-dark pb-5 pr-16 sm:pr-0">
+                <span className="font-mono text-[11px] tracking-[0.08em] text-on-dark-muted">
+                  NAVIGATION
+                </span>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  onClick={closeDrawer}
+                  className="sr-only focus:not-sr-only focus:rounded-[4px] focus:border focus:border-on-dark focus:px-3 focus:py-1.5 focus:font-mono focus:text-xs focus:text-on-dark"
+                >
+                  Close menu
+                </button>
+              </div>
+
+              <div className="mt-8 flex flex-col gap-1">
+                {renderDrawerLink({ label: 'Home', hash: '#top', isHomeRoute: true })}
+                {navItems.map((item) => renderDrawerLink(item))}
+              </div>
+            </div>
+
+            <div className="space-y-5 border-t border-border-dark pt-6">
+              <a
+                href={profileData.identity.cvPath}
+                download
+                onClick={() => setIsOpen(false)}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-on-dark px-6 text-[13.5px] font-medium text-ink transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
+              >
+                Download Resume (PDF)
+              </a>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11.5px] text-on-dark-muted">
+                <a
+                  href={`mailto:${profileData.contact.email}`}
+                  className="underline-offset-4 hover:text-on-dark hover:underline"
+                >
+                  {profileData.contact.email}
+                </a>
+                <a
+                  href={profileData.contact.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-4 hover:text-on-dark hover:underline"
+                >
+                  GitHub
+                </a>
+              </div>
+            </div>
           </div>
         </div>
-      )}
-    </header>
+      ) : null}
+    </>
   );
 }

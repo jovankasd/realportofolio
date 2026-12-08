@@ -1,12 +1,15 @@
 {
   "identity": {
     "fullName": "Jovanka Surya Dilla",
-    "shortBrand": "JOVANKA S.D.",
+    "shortBrand": "Jovanka S.D.",
     "monogram": "J/S",
-    "roleTag": "WEB ENGINEER & AI ORCHESTRATOR",
-    "heroEyebrow": "SISTEM WEB & AGENTIC AI",
-    "locationYearTag": "TANGERANG SELATAN · 2026",
-    "heroBio": "Mengorkestrasi peran-peran agen AI menjadi aplikasi web nyata: arsitektur efisien, teruji, dan siap didemokan langsung.",
+    "roleTag": "Software & AI Engineer",
+    "locationLabel": "Tangerang Selatan, ID",
+    "heroBio": "Building full-stack web systems and applied AI tools for real operations, from municipal decision engines to offline-first web apps.",
+    "statementLead": "Software should hold up outside a slide deck. I build",
+    "statementAccent": "deterministic",
+    "statementTail": "backends, clean interfaces, and bounded AI layers people can actually run.",
+    "statementNote": "Computer Science undergraduate at Universitas Pamulang focused on practical web engineering, data privacy, and testable software architecture.",
     "portraitPath": "/images/FotoSaya_cutout.png",
     "cvPath": "/CV_Jovanka_Surya_Dilla_IT.pdf"
   },
@@ -15,175 +18,80 @@
     "githubUrl": "https://github.com/jovankasd",
     "githubHandle": "github.com/jovankasd",
     "phoneDisplay": "+62 8XX-XXXX-XXXX",
-    "phoneNote": "Disamarkan untuk privasi",
-    "location": "Tangerang Selatan, Indonesia"
+    "location": "Tangerang Selatan, Indonesia",
+    "timezone": "Asia/Jakarta"
   },
-  "heroMetrics": [
+  "principles": [
     {
-      "value": "04",
-      "label": "PROYEK NYATA GITHUB"
+      "index": "01",
+      "title": "Deterministic core first",
+      "description": "Scoring formulas, stock locks, and offline storage live in predictable backend or local logic, never left to language-model guesswork."
     },
     {
-      "value": "STATIC",
-      "label": "ARSITEKTUR CEPAT"
+      "index": "02",
+      "title": "Bounded, privacy-safe AI",
+      "description": "When Gemini or IndoBERT is part of a system, personal identifiers are stripped before inference and rule-based fallbacks handle outages."
     },
     {
-      "value": "S1 TI",
-      "label": "UNPAM · 2023–SKRG"
-    }
-  ],
-  "orbitCards": [
-    {
-      "step": "01",
-      "title": "01 · AGEN ARSITEK",
-      "description": "Arsitektur efisien & skema data aman"
-    },
-    {
-      "step": "02",
-      "title": "02 · AGEN UI / UX",
-      "description": "Monokrom editorial & kontras WCAG"
-    },
-    {
-      "step": "03",
-      "title": "03 · AGEN ENGINEER",
-      "description": "Web cepat, responsif & mudah dikelola"
-    },
-    {
-      "step": "04",
-      "title": "04 · AGEN AUDITOR",
-      "description": "Uji Vitest & nol data fiktif"
+      "index": "03",
+      "title": "Built to run live",
+      "description": "Every shipped project includes automated tests across Vitest, Pytest, or Pest, documented architecture choices, and direct local demo readiness."
     }
   ],
   "education": [
     {
       "institution": "Universitas Pamulang",
-      "period": "2023–Sekarang",
-      "degree": "S1 Teknik Informatika",
-      "highlight": "IPK 3,08 / 4,00",
-      "details": "Machine Learning, Pemrograman Web, Jaringan Komputer, Struktur Data, Sistem Berkas, Basis Data"
+      "period": "2023 - Present",
+      "degree": "B.Sc. in Informatics Engineering",
+      "highlight": "GPA 3.08 / 4.00",
+      "details": "Coursework in Machine Learning, Web Programming, Computer Networks, Data Structures, File Systems, and Databases."
     },
     {
       "institution": "SMA Negeri 10 Tangerang Selatan",
-      "period": "2019–2023",
-      "degree": "Jurusan IPA",
-      "highlight": "Anggota MPK",
-      "details": "Anggota Majelis Permusyawaratan Kelas (MPK)"
+      "period": "2019 - 2023",
+      "degree": "Natural Sciences Track",
+      "highlight": "Student Council (MPK)",
+      "details": "Served as a member of the Student Representative Assembly (MPK)."
     }
-  ],
-  "skillTags": [
-    "React & TypeScript",
-    "Three.js & GSAP",
-    "Laravel / PHP",
-    "Django & Flask",
-    "Gemini XAI",
-    "IndoBERT",
-    "Agentic Orchestration"
   ],
   "skillGroups": [
     {
-      "category": "Frontend & UI",
+      "category": "Frontend & Motion",
       "items": [
         "React",
         "TypeScript",
         "Vite",
         "Tailwind CSS",
+        "GSAP",
+        "Lenis",
         "Blade",
         "Alpine.js",
-        "HTML/CSS"
-      ]
-    },
-    {
-      "category": "3D & Motion",
-      "items": [
-        "Three.js",
-        "GSAP"
+        "HTML / CSS"
       ]
     },
     {
       "category": "Backend & Data",
       "items": [
+        "Django / DRF",
         "Laravel / PHP",
-        "Django / Flask Python",
-        "SQLite",
+        "Flask",
+        "PostgreSQL",
         "MySQL",
-        "PostgreSQL"
+        "SQLite"
       ]
     },
     {
-      "category": "AI & Pendukung",
+      "category": "AI & Engineering",
       "items": [
-        "Agentic AI Orchestration",
-        "Gemini API XAI",
-        "IndoBERT PyTorch / HuggingFace",
-        "Prompt Engineering",
-        "Git / GitHub",
+        "Gemini API (XAI)",
+        "IndoBERT / PyTorch",
+        "HuggingFace",
         "Vitest / Pytest / Pest",
-        "Excel Pengolahan Data",
-        "Komunikasi & Problem Solving"
+        "Git & GitHub",
+        "PWA & jsPDF",
+        "ReportLab PDF",
+        "Three.js"
       ]
-    }
-  ],
-  "autoCertNote": {
-    "label": "MODUL SERTIFIKASI OTOMATIS",
-    "description": "Tersembunyi rapi saat masih kosong (0 sertifikat). Otomatis muncul begitu sertifikat terbit dan ditambahkan ke daftar kredensial."
-  },
-  "demoReadiness": {
-    "label": "KESIAPAN DEMO LANGSUNG",
-    "description": "Keempat sistem siap dijalankan langsung saat pertemuan. Dokumentasi ADR & suite pengujian terverifikasi."
-  },
-  "aiProcessSteps": [
-    {
-      "step": "01",
-      "role": "Agen Arsitek",
-      "title": "DISCOVER & ARSITEKTUR",
-      "description": "Menetapkan batas arsitektur (efisiensi infrastruktur, privasi data, nol halusinasi AI) sebelum satu baris kode ditulis.",
-      "input": "Kebutuhan pengguna lapangan, aturan privasi data, serta target kinerja aplikasi.",
-      "guardrail": "Data pribadi dilarang dikirim ke layanan AI dan setiap keputusan inti wajib dapat ditelusuri.",
-      "output": "Peta alur sistem, struktur data tervalidasi, dan catatan keputusan arsitektur (ADR)."
-    },
-    {
-      "step": "02",
-      "role": "Agen UI/UX",
-      "title": "DESIGN & SPATIAL UI",
-      "description": "Mengarahkan tata letak editorial monokrom, kontras WCAG, serta lapisan 3D ringan ramah ponsel.",
-      "input": "Alur pengguna dari tahap arsitektur beserta daftar informasi utama tiap halaman.",
-      "guardrail": "Kontras teks terbaca jelas (WCAG AA), target sentuh minimal 44px, tanpa mockup fiktif.",
-      "output": "Tata letak editorial monokrom yang responsif dari layar ponsel hingga desktop."
-    },
-    {
-      "step": "03",
-      "role": "Agen Engineer",
-      "title": "DEVELOP & GUARDRAILS",
-      "description": "Memecah tugas kode TypeScript ketat: memisahkan logika deterministik dari layer generatif AI.",
-      "input": "Rancangan layar, kontrak struktur data, dan aturan bisnis tiap fitur.",
-      "guardrail": "Perhitungan utama berjalan pasti tanpa tebakan AI, dilengkapi cadangan otomatis saat AI tidak tersedia.",
-      "output": "Aplikasi web utuh yang rapi, aman terhadap input rusak, dan siap didemokan langsung."
-    },
-    {
-      "step": "04",
-      "role": "Agen Auditor",
-      "title": "AUDIT & VERIFIKASI",
-      "description": "Menguji alur di Vitest, membersihkan klaim fiktif, dan memverifikasi hasil render sebelum rilis.",
-      "input": "Build produksi, rangkaian uji otomatis, dan seluruh teks publik di setiap halaman.",
-      "guardrail": "Nol data fiktif, nol kebocoran kontak pribadi, serta navigasi keyboard penuh di seluruh halaman.",
-      "output": "Rilis terverifikasi dengan rangkaian uji otomatis hijau dan aplikasi siap didemokan langsung."
-    }
-  ],
-  "principleQuote": {
-    "text": "AI yang hebat bukan yang menggantikan cara berpikir manusia, melainkan yang diatur batasannya agar melahirkan sistem nyata yang aman, terukur, dan berguna bagi warga.",
-    "author": "Jovanka Surya Dilla",
-    "caption": "Prinsip Kerja · Hybrid SAW + Agentic AI"
-  },
-  "codeProofs": [
-    {
-      "label": "BUKTI NYATA 01 · saw_engine.py (spk-bansos-jurangmangu-barat)",
-      "filePath": "backend/apps/results/services/saw_engine.py",
-      "code": "PRECISION = Decimal(\"0.0001\")\n# SAW menentukan peringkat secara deterministik di backend.\n# Validasi minimum >= 2 calon KPM berstatus ELIGIBLE sebelum normalisasi."
-    },
-    {
-      "label": "BUKTI NYATA 02 · xai_service.py (Gemini XAI + Deterministic Fallback)",
-      "filePath": "backend/apps/results/services/xai_service.py",
-      "code": "class XaiNarrative(BaseModel):\n  # Gemini API (google-genai) hanya menerima payload anonim hasil SAW.\n  # Jika layanan AI gagal, sistem otomatis memakai Deterministic Rule-Based Fallback."
     }
   ]
 }

@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowLeft, ArrowUp, LogOut, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ProjectVisualPreview } from '../components/ProjectVisualPreview';
 import {
   type Certification,
   CertificationsArraySchema,
@@ -17,11 +17,13 @@ import {
   readFileAsBase64,
   saveStoredPat,
   validateCertificateImageFile,
+  validateProjectThumbnailFile,
 } from '../services/githubCms';
 
 type ActiveTab = 'projects' | 'certifications';
 
-type ProjectDraft = Omit<Project, 'stack' | 'repoUrl' | 'roleProof' | 'thumbnailPath'> & {
+type ProjectDraft = Omit<Project, 'stack' | 'repoUrl' | 'roleProof' | 'thumbnailPath' | 'year'> & {
+  year: string;
   stackText: string;
   repoUrl: string;
   roleProof: string;
@@ -37,10 +39,11 @@ function createEmptyProjectDraft(nextCount: number): ProjectDraft {
   return {
     slug: '',
     number: String(nextCount).padStart(2, '0'),
+    year: '2026',
     title: '',
     subtitle: '',
     category: '',
-    roleHighlight: 'PERAN · SOLO DEVELOPER',
+    roleHighlight: 'Solo Developer',
     roleProof: '',
     summary: '',
     problem: '',
@@ -51,7 +54,7 @@ function createEmptyProjectDraft(nextCount: number): ProjectDraft {
     isFeatured: true,
     isPrivate: true,
     repoUrl: '',
-    demoNote: 'Privat · Demo Lokal',
+    demoNote: 'Private · Local Demo',
     thumbnailPath: '',
     cardTheme: 'carbon',
     accentColor: 'indigo',
@@ -67,6 +70,7 @@ function projectToDraft(project: Project): ProjectDraft {
   return {
     slug: project.slug,
     number: project.number,
+    year: project.year ?? '2026',
     title: project.title,
     subtitle: project.subtitle,
     category: project.category,
@@ -113,11 +117,25 @@ function certToDraft(cert: Certification): CertDraft {
   };
 }
 
+function createObjectPreviewUrl(file: File): string | null {
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    return URL.createObjectURL(file);
+  }
+  return null;
+}
+
+function revokeObjectPreviewUrl(url: string | null | undefined) {
+  if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function KelolaPage() {
   const [owner, setOwner] = useState('jovankasd');
   const [repo, setRepo] = useState('realportofolio');
   const [branch, setBranch] = useState('main');
   const [tokenInput, setTokenInput] = useState(() => getStoredPat() ?? '');
+  const [showToken, setShowToken] = useState(false);
   const [activeToken, setActiveToken] = useState<string | null>(() => getStoredPat());
   const [connectedUser, setConnectedUser] = useState<string | null>(null);
 
@@ -131,15 +149,50 @@ export function KelolaPage() {
   const [projectDraft, setProjectDraft] = useState<ProjectDraft>(() =>
     createEmptyProjectDraft(projectsData.length + 1),
   );
+  const [projectThumbUpload, setProjectThumbUpload] = useState<{
+    file: File;
+    previewUrl: string | null;
+  } | null>(null);
+  const projectThumbInputRef = useRef<HTMLInputElement | null>(null);
 
   const [editingCertId, setEditingCertId] = useState<string | null>(null);
   const [certDraft, setCertDraft] = useState<CertDraft>(() => createEmptyCertDraft());
-  const [certUpload, setCertUpload] = useState<{ file: File; safeFileName: string } | null>(null);
+  const [certUpload, setCertUpload] = useState<{
+    file: File;
+    safeFileName: string;
+    previewUrl: string | null;
+  } | null>(null);
+  const certFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const clearPendingProjectThumb = useCallback(() => {
+    setProjectThumbUpload(null);
+    if (projectThumbInputRef.current) {
+      projectThumbInputRef.current.value = '';
+    }
+  }, []);
+
+  const clearPendingCertUpload = useCallback(() => {
+    setCertUpload(null);
+    if (certFileInputRef.current) {
+      certFileInputRef.current.value = '';
+    }
+  }, []);
+
+  useEffect(() => {
+    const previewUrl = projectThumbUpload?.previewUrl;
+    return () => revokeObjectPreviewUrl(previewUrl);
+  }, [projectThumbUpload?.previewUrl]);
+
+  useEffect(() => {
+    const previewUrl = certUpload?.previewUrl;
+    return () => revokeObjectPreviewUrl(previewUrl);
+  }, [certUpload?.previewUrl]);
+
+  // Enforce noindex, nofollow on /kelola while mounted
   useEffect(() => {
     const existing = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     const previousContent = existing?.getAttribute('content') ?? null;
@@ -183,7 +236,7 @@ export function KelolaPage() {
     if (remoteProjects) {
       const parsedProjects = ProjectsArraySchema.safeParse(remoteProjects.data);
       if (!parsedProjects.success) {
-        throw new Error('Data projects.json di repositori GitHub tidak valid menurut skema Zod.');
+        throw new Error('Remote src/data/projects.json failed Zod schema validation.');
       }
       setProjects(parsedProjects.data);
       setProjectsSha(remoteProjects.sha);
@@ -195,9 +248,7 @@ export function KelolaPage() {
     if (remoteCerts) {
       const parsedCerts = CertificationsArraySchema.safeParse(remoteCerts.data);
       if (!parsedCerts.success) {
-        throw new Error(
-          'Data certifications.json di repositori GitHub tidak valid menurut skema Zod.',
-        );
+        throw new Error('Remote src/data/certifications.json failed Zod schema validation.');
       }
       setCertifications(parsedCerts.data);
       setCertificationsSha(remoteCerts.sha);
@@ -233,33 +284,71 @@ export function KelolaPage() {
       saveStoredPat(tokenInput);
       setActiveToken(tokenInput.trim());
       setConnectedUser(info.login);
-      setSuccessMessage(`Terhubung ke ${info.repoFullName} sebagai ${info.login}.`);
-    }, 'Gagal memverifikasi token GitHub.');
+      setSuccessMessage(`Connected to ${info.repoFullName} as @${info.login}.`);
+    }, 'Failed to verify GitHub token.');
   };
 
   const handleManualSync = async () => {
     if (!activeToken) return;
     await runBusy(async () => {
       await syncRemoteData(createClient(activeToken));
-      setSuccessMessage('Data terbaru berhasil disinkronkan dari GitHub.');
-    }, 'Gagal memuat data terbaru dari GitHub.');
+      setSuccessMessage('Synced latest JSON data from GitHub.');
+    }, 'Failed to sync latest data from GitHub.');
   };
 
   const handleLogout = () => {
     clearStoredPat();
     setActiveToken(null);
     setTokenInput('');
+    setShowToken(false);
     setConnectedUser(null);
     setProjectsSha(undefined);
     setCertificationsSha(undefined);
+    clearPendingProjectThumb();
+    clearPendingCertUpload();
     setErrorMessage(null);
     setSuccessMessage(null);
   };
 
-  const commitProjects = async (nextProjects: Project[], commitMessage: string) => {
+  const pendingProjectThumbFileName = projectThumbUpload
+    ? validateProjectThumbnailFile(
+        {
+          name: projectThumbUpload.file.name,
+          type: projectThumbUpload.file.type,
+          size: projectThumbUpload.file.size,
+        },
+        projectDraft.slug.trim(),
+      ).safeFileName
+    : null;
+
+  const handleProjectThumbFileChange = (file: File | null) => {
+    setErrorMessage(null);
+    if (!file) return;
+
+    try {
+      validateProjectThumbnailFile(
+        { name: file.name, type: file.type, size: file.size },
+        projectDraft.slug.trim(),
+      );
+      setProjectThumbUpload({ file, previewUrl: createObjectPreviewUrl(file) });
+    } catch (error) {
+      clearPendingProjectThumb();
+      setErrorMessage(error instanceof Error ? error.message : 'Invalid project image file.');
+    }
+  };
+
+  const commitProjects = async (
+    nextProjects: Project[],
+    commitMessage: string,
+    thumbnailUpload?: { file: File; safeFileName: string } | null,
+  ) => {
     if (!activeToken) return;
     await runBusy(async () => {
       const client = createClient(activeToken);
+      if (thumbnailUpload) {
+        const base64 = await readFileAsBase64(thumbnailUpload.file);
+        await client.uploadProjectThumbnail(thumbnailUpload.safeFileName, base64);
+      }
       const result = await client.commitJsonFile(
         'src/data/projects.json',
         nextProjects,
@@ -270,8 +359,9 @@ export function KelolaPage() {
       setProjectsSha(result.sha);
       setEditingProjectSlug(null);
       setProjectDraft(createEmptyProjectDraft(nextProjects.length + 1));
-      setSuccessMessage('src/data/projects.json berhasil dipublikasikan ke GitHub.');
-    }, 'Gagal mempublikasikan proyek.');
+      clearPendingProjectThumb();
+      setSuccessMessage('Published src/data/projects.json to GitHub.');
+    }, 'Failed to publish projects.');
   };
 
   const handleProjectSubmit = async (event: FormEvent) => {
@@ -280,15 +370,20 @@ export function KelolaPage() {
     setSuccessMessage(null);
 
     const trimmedRepo = projectDraft.repoUrl.trim();
-    const trimmedThumbnail = projectDraft.thumbnailPath.trim();
+    const resolvedThumbnail = pendingProjectThumbFileName
+      ? `/images/projects/${pendingProjectThumbFileName}`
+      : projectDraft.thumbnailPath.trim();
+    const trimmedYear = projectDraft.year.trim();
+
     if (!projectDraft.isPrivate && (!trimmedRepo || !isSafeHttpsUrl(trimmedRepo))) {
-      setErrorMessage('Validasi gagal: URL repositori publik wajib menggunakan tautan https://.');
+      setErrorMessage('Validation failed: Public repository URL must start with https://.');
       return;
     }
 
     const candidate: Project = {
       slug: projectDraft.slug.trim(),
       number: projectDraft.number.trim(),
+      ...(trimmedYear ? { year: trimmedYear } : {}),
       title: projectDraft.title.trim(),
       subtitle: projectDraft.subtitle.trim(),
       category: projectDraft.category.trim(),
@@ -307,7 +402,7 @@ export function KelolaPage() {
       isPrivate: projectDraft.isPrivate,
       repoUrl: projectDraft.isPrivate ? null : trimmedRepo,
       demoNote: projectDraft.demoNote.trim(),
-      ...(trimmedThumbnail ? { thumbnailPath: trimmedThumbnail } : {}),
+      ...(resolvedThumbnail ? { thumbnailPath: resolvedThumbnail } : {}),
       cardTheme: projectDraft.cardTheme,
       accentColor: projectDraft.accentColor,
       architectureNodes: projectDraft.architectureNodes.map((node, index) => ({
@@ -327,7 +422,7 @@ export function KelolaPage() {
       const firstIssue = parsed.error.issues[0];
       const fieldPrefix = firstIssue?.path.length ? ` (${firstIssue.path.join('.')})` : '';
       setErrorMessage(
-        `Validasi proyek gagal${fieldPrefix}: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`,
+        `Project validation failed${fieldPrefix}: ${firstIssue?.message ?? 'Check all required fields.'}`,
       );
       return;
     }
@@ -337,6 +432,9 @@ export function KelolaPage() {
       editingProjectSlug
         ? `feat(kelola): update project ${candidate.slug}`
         : `feat(kelola): add project ${candidate.slug}`,
+      projectThumbUpload && pendingProjectThumbFileName
+        ? { file: projectThumbUpload.file, safeFileName: pendingProjectThumbFileName }
+        : null,
     );
   };
 
@@ -362,8 +460,10 @@ export function KelolaPage() {
 
   const handleCertFileChange = (file: File | null) => {
     setErrorMessage(null);
-    setCertUpload(null);
-    if (!file) return;
+    if (!file) {
+      clearPendingCertUpload();
+      return;
+    }
 
     try {
       const { safeFileName } = validateCertificateImageFile({
@@ -371,9 +471,10 @@ export function KelolaPage() {
         type: file.type,
         size: file.size,
       });
-      setCertUpload({ file, safeFileName });
+      setCertUpload({ file, safeFileName, previewUrl: createObjectPreviewUrl(file) });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'File gambar sertifikat tidak valid.');
+      clearPendingCertUpload();
+      setErrorMessage(error instanceof Error ? error.message : 'Invalid certificate image file.');
     }
   };
 
@@ -385,12 +486,12 @@ export function KelolaPage() {
 
     const trimmedVerifyUrl = certDraft.verifyUrl.trim();
     if (trimmedVerifyUrl && !isSafeHttpsUrl(trimmedVerifyUrl)) {
-      setErrorMessage('Validasi gagal: Tautan verifikasi harus menggunakan protokol https://.');
+      setErrorMessage('Validation failed: Verification URL must use https://.');
       return;
     }
 
     if (!certUpload && !certDraft.imagePath.trim()) {
-      setErrorMessage('Validasi gagal: Pilih file gambar sertifikat (PNG, JPG, atau WebP).');
+      setErrorMessage('Validation failed: Upload a certificate image (PNG, JPG, or WebP).');
       return;
     }
 
@@ -435,7 +536,7 @@ export function KelolaPage() {
       const firstIssue = parsed.error.issues[0];
       const fieldPrefix = firstIssue?.path.length ? ` (${firstIssue.path.join('.')})` : '';
       setErrorMessage(
-        `Validasi sertifikasi gagal${fieldPrefix}: ${firstIssue?.message ?? 'Periksa seluruh kolom.'}`,
+        `Certification validation failed${fieldPrefix}: ${firstIssue?.message ?? 'Check all required fields.'}`,
       );
       return;
     }
@@ -461,9 +562,9 @@ export function KelolaPage() {
       setCertificationsSha(result.sha);
       setEditingCertId(null);
       setCertDraft(createEmptyCertDraft());
-      setCertUpload(null);
-      setSuccessMessage('src/data/certifications.json berhasil dipublikasikan ke GitHub.');
-    }, 'Gagal mempublikasikan sertifikasi.');
+      clearPendingCertUpload();
+      setSuccessMessage('Published src/data/certifications.json to GitHub.');
+    }, 'Failed to publish certification.');
   };
 
   const handleDeleteCert = async (id: string) => {
@@ -479,257 +580,540 @@ export function KelolaPage() {
       );
       setCertifications(nextCerts);
       setCertificationsSha(result.sha);
-      setSuccessMessage('Sertifikasi dihapus dan certifications.json diperbarui di GitHub.');
-    }, 'Gagal menghapus sertifikasi.');
+      if (editingCertId === id) {
+        setEditingCertId(null);
+        setCertDraft(createEmptyCertDraft());
+        clearPendingCertUpload();
+      }
+      setSuccessMessage('Removed certification and updated src/data/certifications.json.');
+    }, 'Failed to remove certification.');
   };
 
+  const selectProjectForEdit = (project: Project) => {
+    setEditingProjectSlug(project.slug);
+    setProjectDraft(projectToDraft(project));
+    clearPendingProjectThumb();
+    setErrorMessage(null);
+  };
+
+  const startNewProject = () => {
+    setEditingProjectSlug(null);
+    setProjectDraft(createEmptyProjectDraft(projects.length + 1));
+    clearPendingProjectThumb();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
+  const startNewCert = () => {
+    setEditingCertId(null);
+    setCertDraft(createEmptyCertDraft());
+    clearPendingCertUpload();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
+  const livePreviewProject: Project = {
+    slug: projectDraft.slug.trim() || 'draft-preview',
+    number: projectDraft.number.trim() || '01',
+    year: projectDraft.year.trim() || '2026',
+    title: projectDraft.title.trim() || 'Untitled Project',
+    subtitle: projectDraft.subtitle.trim() || 'Scope & Domain',
+    category: projectDraft.category.trim() || 'Web System',
+    roleHighlight: projectDraft.roleHighlight.trim() || 'Solo Developer',
+    summary: projectDraft.summary.trim() || 'Project summary preview.',
+    problem: projectDraft.problem.trim() || 'Problem statement.',
+    solution: projectDraft.solution.trim() || 'Solution statement.',
+    roleAndStack: projectDraft.roleAndStack.trim() || 'Solo developer.',
+    accessAndDemo: projectDraft.accessAndDemo.trim() || 'Local demo.',
+    stack: projectDraft.stackText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+    isFeatured: projectDraft.isFeatured,
+    isPrivate: projectDraft.isPrivate,
+    repoUrl: projectDraft.isPrivate ? null : projectDraft.repoUrl.trim() || null,
+    demoNote: projectDraft.demoNote.trim() || 'Private · Local Demo',
+    ...(projectDraft.thumbnailPath.trim() ? { thumbnailPath: projectDraft.thumbnailPath.trim() } : {}),
+    cardTheme: projectDraft.cardTheme,
+    accentColor: projectDraft.accentColor,
+    architectureNodes: projectDraft.architectureNodes,
+  };
+
+  const fieldLabelClass = 'block text-[13px] font-medium text-ink';
   const inputClass =
-    'mt-1.5 block min-h-[44px] w-full rounded-xl border border-line-light bg-white px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-2 focus:outline-offset-0 focus:outline-ink';
+    'mt-1.5 block min-h-[42px] w-full rounded-[6px] border border-border bg-canvas/55 px-3.5 py-2 text-[14px] text-ink placeholder:text-ink-muted/75 transition-colors hover:border-border-strong/70 focus:border-ink focus:bg-surface focus:outline-2 focus:outline-offset-0 focus:outline-accent';
+  const monoInputClass = `${inputClass} font-mono text-[13px]`;
+  const textareaClass =
+    'mt-1.5 block w-full resize-y rounded-[6px] border border-border bg-canvas/55 px-3.5 py-2.5 text-[14px] leading-[1.6] text-ink placeholder:text-ink-muted/75 transition-colors hover:border-border-strong/70 focus:border-ink focus:bg-surface focus:outline-2 focus:outline-offset-0 focus:outline-accent';
 
-  return (
-    <div className="min-h-screen bg-porcelain text-ink">
-      <div className="mx-auto w-full max-w-[1296px] px-5 py-10 sm:px-8 lg:px-12">
-        <header className="flex flex-col justify-between gap-4 border-b border-line-light pb-6 sm:flex-row sm:items-end">
-          <div>
-            <p className="font-mono text-[11px] font-bold tracking-[0.12em] text-ink-muted">
-              PORTAL TERSEMBUNYI · NOINDEX · ZERO DATABASE
-            </p>
-            <h1 className="mt-2 font-display text-[34px] font-bold leading-tight text-ink sm:text-[42px]">
-              Kelola Proyek &amp; Sertifikasi (/kelola)
-            </h1>
+  const hasProjectThumbnail = Boolean(projectThumbUpload || projectDraft.thumbnailPath.trim());
+  const certPreviewSrc = certUpload?.previewUrl ?? (certDraft.imagePath.trim() || null);
+
+  // Unauthenticated focused studio sign-in view
+  if (!activeToken) {
+    return (
+      <div className="flex min-h-screen flex-col justify-between bg-canvas text-ink">
+        <a href="#kelola-main" className="skip-link">
+          Skip to content
+        </a>
+
+        <header className="w-full px-5 py-6 sm:px-8 lg:px-12">
+          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4">
+            <Link
+              to="/"
+              className="inline-flex min-h-[44px] items-center font-display text-[15px] font-medium tracking-[-0.02em] text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            >
+              &copy; Code by Jovanka
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex min-h-[44px] items-center font-mono text-[12px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            >
+              View public site &rarr;
+            </Link>
           </div>
-
-          <Link
-            to="/"
-            className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full border border-line-light bg-white px-5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:self-auto"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Lihat Website Publik</span>
-          </Link>
         </header>
 
+        <main id="kelola-main" className="mx-auto w-full max-w-[504px] px-5 py-10 sm:px-6">
+          {errorMessage ? (
+            <div
+              role="alert"
+              className="mb-5 rounded-[6px] border border-red-300 bg-red-50 px-4 py-3 text-[13.5px] font-medium text-red-900"
+            >
+              {errorMessage}
+            </div>
+          ) : null}
+
+          <section className="rounded-[8px] border border-border bg-surface p-7 shadow-[0_14px_40px_rgba(17,18,20,0.04)] sm:p-9">
+            <p className="font-mono text-[11px] font-medium text-ink-muted">
+              Private studio · /kelola · noindex
+            </p>
+            <h1 className="mt-2 font-display text-[26px] font-medium leading-[1.15] tracking-[-0.03em] text-ink">
+              Content Portal
+            </h1>
+            <p className="mt-2 text-[14px] leading-[1.6] text-ink-secondary">
+              Sign in with your GitHub Personal Access Token to update projects, screenshots, and
+              certifications directly on GitHub.
+            </p>
+
+            <form onSubmit={handleConnect} className="mt-7 space-y-5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="gh-pat" className={fieldLabelClass}>
+                    GitHub Personal Access Token (PAT)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowToken((prev) => !prev)}
+                    className="font-mono text-[11.5px] text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    {showToken ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <input
+                  id="gh-pat"
+                  type={showToken ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={tokenInput}
+                  onChange={(event) => setTokenInput(event.target.value)}
+                  placeholder="github_pat_... or ghp_..."
+                  className={monoInputClass}
+                />
+                <p className="mt-1.5 text-[12px] text-ink-muted">
+                  Tip: save a repo-scoped fine-grained PAT in your browser password manager for
+                  one-click autofill.
+                </p>
+              </div>
+
+              <details className="rounded-[6px] border border-border/80 bg-canvas/45 px-4 py-3">
+                <summary className="flex items-center justify-between gap-3 text-[12.5px] text-ink-secondary">
+                  <span className="truncate font-mono text-[11.5px]">
+                    {owner}/{repo} · {branch}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-ink-muted underline decoration-border-strong underline-offset-4">
+                    Configure
+                  </span>
+                </summary>
+
+                <div className="mt-4 space-y-3 border-t border-border/70 pt-4">
+                  <div>
+                    <label htmlFor="gh-repo" className="block text-[12px] font-medium text-ink">
+                      Repository
+                    </label>
+                    <input
+                      id="gh-repo"
+                      type="text"
+                      required
+                      value={repo}
+                      onChange={(event) => setRepo(event.target.value)}
+                      className={monoInputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="gh-owner" className="block text-[12px] font-medium text-ink">
+                        Owner
+                      </label>
+                      <input
+                        id="gh-owner"
+                        type="text"
+                        required
+                        value={owner}
+                        onChange={(event) => setOwner(event.target.value)}
+                        className={monoInputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="gh-branch" className="block text-[12px] font-medium text-ink">
+                        Branch
+                      </label>
+                      <input
+                        id="gh-branch"
+                        type="text"
+                        required
+                        value={branch}
+                        onChange={(event) => setBranch(event.target.value)}
+                        className={monoInputClass}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-ink px-6 text-[14px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {isBusy ? 'Verifying connection...' : 'Connect GitHub Token'}
+              </button>
+            </form>
+
+            <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-border/70 pt-5 font-mono text-[11px]">
+              <div>
+                <dt className="text-ink-muted">Storage</dt>
+                <dd className="mt-0.5 text-ink">sessionStorage only</dd>
+              </div>
+              <div>
+                <dt className="text-ink-muted">Required scope</dt>
+                <dd className="mt-0.5 text-ink">Contents: Read &amp; Write</dd>
+              </div>
+            </dl>
+          </section>
+        </main>
+
+        <footer className="w-full px-5 py-6 text-center font-mono text-[11px] text-ink-muted">
+          Zero-database GitHub CMS · Zod-validated static commits
+        </footer>
+      </div>
+    );
+  }
+
+  // Authenticated calm studio workspace
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <a href="#kelola-main" className="skip-link">
+        Skip to content
+      </a>
+
+      {/* Quiet Single-Row Studio Topbar */}
+      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-sm">
+        <div className="mx-auto flex min-h-16 w-full max-w-[1280px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 sm:px-8">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link
+              to="/"
+              className="inline-flex min-h-[40px] items-center font-display text-[15px] font-medium tracking-[-0.02em] text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            >
+              &copy; Code by Jovanka
+            </Link>
+            <span aria-hidden="true" className="text-border-strong">
+              /
+            </span>
+            <h1 className="text-[13.5px] font-medium text-ink-secondary">Studio</h1>
+            <span className="inline-flex items-center gap-1.5 pl-1 font-mono text-[11.5px] text-ink-muted">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />
+              <span>
+                Connected · {owner}/{repo}
+                {connectedUser ? ` (@${connectedUser})` : ''}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleManualSync}
+              className="inline-flex min-h-[40px] items-center rounded-[6px] px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              Sync GitHub
+            </button>
+            <Link
+              to="/"
+              className="inline-flex min-h-[40px] items-center rounded-[6px] px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              View public site
+            </Link>
+            <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-border sm:inline-block" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex min-h-[40px] items-center rounded-[6px] px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-red-50 hover:text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              Clear Token &amp; Sign Out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main
+        id="kelola-main"
+        className="mx-auto w-full max-w-[1280px] px-5 pb-20 pt-8 sm:px-8 lg:pt-10"
+      >
+        {/* Dismissible Feedback Banners */}
         {errorMessage ? (
           <div
             role="alert"
-            className="mt-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+            className="mb-6 flex items-start justify-between gap-4 rounded-[6px] border border-red-300 bg-red-50 px-4 py-3 text-[13.5px] font-medium text-red-900"
           >
-            {errorMessage}
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMessage(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 font-mono text-[12px] text-red-800 underline underline-offset-4 hover:text-red-950"
+            >
+              Dismiss
+            </button>
           </div>
         ) : null}
 
         {successMessage ? (
           <div
             role="status"
-            className="mt-6 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+            className="mb-6 flex items-start justify-between gap-4 rounded-[6px] border border-emerald-300 bg-emerald-50 px-4 py-3 text-[13.5px] font-medium text-emerald-900"
           >
-            {successMessage}
+            <span>{successMessage}</span>
+            <button
+              type="button"
+              onClick={() => setSuccessMessage(null)}
+              aria-label="Dismiss status"
+              className="shrink-0 font-mono text-[12px] text-emerald-800 underline underline-offset-4 hover:text-emerald-950"
+            >
+              Dismiss
+            </button>
           </div>
         ) : null}
 
-        {!activeToken ? (
-          <main className="mx-auto mt-10 max-w-xl rounded-2xl border border-line-light bg-white p-6 sm:p-8">
-            <div className="flex items-center gap-2 text-ink">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              <p className="font-mono text-xs font-bold tracking-[0.08em]">
-                OTENTIKASI GITHUB CONTENTS API
-              </p>
-            </div>
-            <h2 className="mt-2 text-xl font-bold text-ink">Masukkan GitHub PAT Anda</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
-              Token hanya disimpan di <code className="font-mono text-xs">sessionStorage</code> tab
-              browser aktif dan tidak pernah tertanam di kode sumber.
-            </p>
+        {/* Workspace Navigation Bar */}
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border">
+          <div role="tablist" aria-label="Content management tabs" className="flex items-center gap-7">
+            <button
+              id="tab-projects"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'projects'}
+              aria-controls="panel-projects"
+              onClick={() => setActiveTab('projects')}
+              className={`-mb-px inline-flex min-h-[48px] items-center gap-2 border-b-2 pb-3 text-[14.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
+                activeTab === 'projects'
+                  ? 'border-ink text-ink'
+                  : 'border-transparent text-ink-muted hover:text-ink'
+              }`}
+            >
+              <span>Projects</span>
+              <span className="rounded-full bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-ink-secondary tabular-nums">
+                {projects.length}
+              </span>
+            </button>
 
-            <form onSubmit={handleConnect} className="mt-6 space-y-4">
-              <div>
-                <label htmlFor="gh-pat" className="block text-xs font-bold text-ink">
-                  GitHub Personal Access Token (PAT)
-                </label>
-                <input
-                  id="gh-pat"
-                  type="password"
-                  autoComplete="off"
-                  required
-                  value={tokenInput}
-                  onChange={(event) => setTokenInput(event.target.value)}
-                  placeholder="Masukkan token PAT GitHub Anda"
-                  className={inputClass}
-                />
-              </div>
+            <button
+              id="tab-certifications"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'certifications'}
+              aria-controls="panel-certifications"
+              onClick={() => setActiveTab('certifications')}
+              className={`-mb-px inline-flex min-h-[48px] items-center gap-2 border-b-2 pb-3 text-[14.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
+                activeTab === 'certifications'
+                  ? 'border-ink text-ink'
+                  : 'border-transparent text-ink-muted hover:text-ink'
+              }`}
+            >
+              <span>
+                Certifications ({certifications.length} ·{' '}
+                {certifications.length === 0 ? 'Auto-hidden' : 'Active on homepage'})
+              </span>
+            </button>
+          </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="gh-owner" className="block text-xs font-bold text-ink">
-                    Owner
-                  </label>
-                  <input
-                    id="gh-owner"
-                    type="text"
-                    required
-                    value={owner}
-                    onChange={(event) => setOwner(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="gh-repo" className="block text-xs font-bold text-ink">
-                    Repositori
-                  </label>
-                  <input
-                    id="gh-repo"
-                    type="text"
-                    required
-                    value={repo}
-                    onChange={(event) => setRepo(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="gh-branch" className="block text-xs font-bold text-ink">
-                    Branch
-                  </label>
-                  <input
-                    id="gh-branch"
-                    type="text"
-                    required
-                    value={branch}
-                    onChange={(event) => setBranch(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-ink px-6 text-xs font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-              >
-                {isBusy ? 'Memverifikasi Koneksi...' : 'Hubungkan Token GitHub'}
-              </button>
-            </form>
-          </main>
-        ) : (
-          <main className="mt-6 space-y-6">
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-line-light bg-white px-5 py-4 sm:flex-row sm:items-center">
-              <p className="font-mono text-xs text-ink-secondary">
-                Koneksi GitHub API: <strong className="text-ink">{owner}/{repo}</strong> (branch:{' '}
-                {branch}
-                {connectedUser ? ` · @${connectedUser}` : ''}) · PAT disimpan di sessionStorage saja
-              </p>
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={handleManualSync}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line-light bg-surface-muted px-4 font-mono text-xs font-semibold text-ink hover:bg-zinc-200/70 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sinkronkan</span>
-                </button>
-                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-bold text-emerald-800">
-                  <span className="h-2 w-2 rounded-full bg-emerald-accent" aria-hidden="true" />
-                  <span>Token Terhubung</span>
-                </span>
-              </div>
-            </div>
-
-            <div role="tablist" aria-label="Menu pengelolaan konten" className="flex flex-wrap gap-2">
-              <button
-                id="tab-projects"
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'projects'}
-                aria-controls="panel-projects"
-                onClick={() => setActiveTab('projects')}
-                className={`inline-flex min-h-[44px] items-center rounded-full border px-5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
-                  activeTab === 'projects'
-                    ? 'border-ink bg-ink text-white'
-                    : 'border-line-light bg-white text-ink hover:bg-surface-muted'
-                }`}
-              >
-                Proyek Selected Works ({projects.length} Aktif)
-              </button>
-              <button
-                id="tab-certifications"
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'certifications'}
-                aria-controls="panel-certifications"
-                onClick={() => setActiveTab('certifications')}
-                className={`inline-flex min-h-[44px] items-center rounded-full border px-5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
-                  activeTab === 'certifications'
-                    ? 'border-ink bg-ink text-white'
-                    : 'border-line-light bg-white text-ink hover:bg-surface-muted'
-                }`}
-              >
-                Sertifikasi &amp; Kredensial ({certifications.length} ·{' '}
-                {certifications.length === 0 ? 'Tersembunyi Otomatis' : 'Aktif di Beranda'})
-              </button>
-            </div>
-
+          <div className="pb-2.5">
             {activeTab === 'projects' ? (
-              <div
-                id="panel-projects"
-                role="tabpanel"
-                aria-labelledby="tab-projects"
-                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+              <button
+                type="button"
+                onClick={startNewProject}
+                className="inline-flex min-h-[40px] items-center rounded-full bg-ink px-4 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-7">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-lg font-bold text-ink">
-                      {editingProjectSlug ? `Edit Proyek: ${editingProjectSlug}` : 'Tambah Proyek Baru'}
-                    </h2>
-                    {editingProjectSlug ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProjectSlug(null);
-                          setProjectDraft(createEmptyProjectDraft(projects.length + 1));
-                        }}
-                        className="min-h-[44px] rounded-full border border-line-light px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                      >
-                        Batal Edit
-                      </button>
-                    ) : null}
-                  </div>
+                + New project
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startNewCert}
+                className="inline-flex min-h-[40px] items-center rounded-full bg-ink px-4 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                + New certification
+              </button>
+            )}
+          </div>
+        </div>
 
-                  <form onSubmit={handleProjectSubmit} className="mt-4 space-y-4">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                      <div className="sm:col-span-2">
-                        <label htmlFor="proj-slug" className="block text-xs font-bold text-ink">
-                          Slug Proyek
-                        </label>
-                        <input
-                          id="proj-slug"
-                          type="text"
-                          value={projectDraft.slug}
-                          onChange={(event) =>
-                            setProjectDraft((prev) => ({ ...prev, slug: event.target.value }))
-                          }
-                          placeholder="nama-proyek-kebab-case"
-                          className={inputClass}
-                        />
+        {activeTab === 'projects' ? (
+          <div
+            id="panel-projects"
+            role="tabpanel"
+            aria-labelledby="tab-projects"
+            className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start"
+          >
+            {/* Left Rail: Clean Scannable Project List (4 cols) */}
+            <aside className="lg:sticky lg:top-24 lg:col-span-4">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <h2 className="text-[13px] font-medium text-ink-secondary">Published projects</h2>
+                <span className="font-mono text-[11px] text-ink-muted">projects.json</span>
+              </div>
+
+              <ul className="divide-y divide-border/80 overflow-hidden rounded-[8px] border border-border bg-surface">
+                {projects.map((project, index) => {
+                  const isEditingThis = editingProjectSlug === project.slug;
+                  return (
+                    <li
+                      key={project.slug}
+                      className={`relative px-4 py-4 transition-colors ${
+                        isEditingThis ? 'bg-canvas/70' : 'hover:bg-canvas/35'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-y-0 left-0 w-[3px] transition-colors ${
+                          isEditingThis ? 'bg-accent' : 'bg-transparent'
+                        }`}
+                      />
+
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-baseline gap-2">
+                            <span
+                              className={`font-mono text-[11px] tabular-nums ${
+                                isEditingThis ? 'font-semibold text-accent' : 'text-ink-muted'
+                              }`}
+                            >
+                              {project.number}
+                            </span>
+                            <p className="truncate font-display text-[15px] font-medium tracking-[-0.01em] text-ink">
+                              {project.title}
+                            </p>
+                          </div>
+                          <p className="mt-1 truncate pl-6 font-mono text-[11px] text-ink-muted">
+                            /work/{project.slug}
+                          </p>
+                        </div>
+
+                        <span className="shrink-0 font-mono text-[10.5px] text-ink-muted">
+                          {project.isFeatured ? 'Featured' : 'Archive'}
+                        </span>
                       </div>
-                      <div>
-                        <label htmlFor="proj-num" className="block text-xs font-bold text-ink">
-                          Nomor (2 Digit)
-                        </label>
-                        <input
-                          id="proj-num"
-                          type="text"
-                          value={projectDraft.number}
-                          onChange={(event) =>
-                            setProjectDraft((prev) => ({ ...prev, number: event.target.value }))
-                          }
-                          className={inputClass}
-                        />
+
+                      <div className="mt-3 flex items-center justify-between gap-2 pl-6">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => selectProjectForEdit(project)}
+                            className={`inline-flex min-h-[36px] items-center rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                              isEditingThis
+                                ? 'bg-ink text-on-dark'
+                                : 'text-ink hover:bg-surface-subtle/80'
+                            }`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${project.title} up`}
+                            disabled={index === 0 || isBusy}
+                            onClick={() => handleMoveProject(index, -1)}
+                            className="inline-flex min-h-[36px] min-w-[34px] items-center justify-center rounded-[5px] font-mono text-xs text-ink-secondary transition-colors hover:bg-surface-subtle/80 hover:text-ink disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          >
+                            &uarr;
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${project.title} down`}
+                            disabled={index === projects.length - 1 || isBusy}
+                            onClick={() => handleMoveProject(index, 1)}
+                            className="inline-flex min-h-[36px] min-w-[34px] items-center justify-center rounded-[5px] font-mono text-xs text-ink-secondary transition-colors hover:bg-surface-subtle/80 hover:text-ink disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          >
+                            &darr;
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteProject(project.slug)}
+                          className="inline-flex min-h-[36px] items-center rounded-[5px] px-2.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          Delete
+                        </button>
                       </div>
-                    </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+
+            {/* Right Pane: Focused Studio Project Editor (8 cols) */}
+            <section className="overflow-hidden rounded-[8px] border border-border bg-surface lg:col-span-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas/35 px-6 py-5 sm:px-8">
+                <div>
+                  <p className="font-mono text-[11px] text-ink-muted">
+                    {editingProjectSlug
+                      ? `Editing · /work/${editingProjectSlug}`
+                      : 'New case study draft'}
+                  </p>
+                  <h2 className="mt-1 font-display text-[21px] font-medium tracking-[-0.02em] text-ink">
+                    {editingProjectSlug
+                      ? projectDraft.title || editingProjectSlug
+                      : 'Add New Project'}
+                  </h2>
+                </div>
+
+                {editingProjectSlug ? (
+                  <button
+                    type="button"
+                    onClick={startNewProject}
+                    className="inline-flex min-h-[40px] items-center rounded-[6px] border border-border bg-surface px-3.5 text-[13px] font-medium text-ink-secondary transition-colors hover:border-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    Cancel edit
+                  </button>
+                ) : null}
+              </div>
+
+              <form onSubmit={handleProjectSubmit}>
+                <div className="divide-y divide-border/80 px-6 sm:px-8">
+                  {/* Section 01: Basics & Visibility */}
+                  <fieldset className="space-y-5 py-8">
+                    <legend className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+                      <span className="mr-2 font-mono text-[11.5px] font-normal text-ink-muted">
+                        01
+                      </span>
+                      Basics &amp; visibility
+                    </legend>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="proj-title" className="block text-xs font-bold text-ink">
-                          Judul Proyek
+                        <label htmlFor="proj-title" className={fieldLabelClass}>
+                          Project Title
                         </label>
                         <input
                           id="proj-title"
@@ -738,12 +1122,13 @@ export function KelolaPage() {
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, title: event.target.value }))
                           }
+                          placeholder="e.g. Dealer Pro"
                           className={inputClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="proj-subtitle" className="block text-xs font-bold text-ink">
-                          Subjudul Singkat
+                        <label htmlFor="proj-subtitle" className={fieldLabelClass}>
+                          Scope Subtitle
                         </label>
                         <input
                           id="proj-subtitle"
@@ -752,15 +1137,64 @@ export function KelolaPage() {
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, subtitle: event.target.value }))
                           }
+                          placeholder="e.g. 2.5D Showroom & Workshop"
                           className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                      <div className="sm:col-span-6">
+                        <label htmlFor="proj-slug" className={fieldLabelClass}>
+                          Project Slug
+                        </label>
+                        <input
+                          id="proj-slug"
+                          type="text"
+                          value={projectDraft.slug}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({ ...prev, slug: event.target.value }))
+                          }
+                          placeholder="lowercase-kebab-case"
+                          className={monoInputClass}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label htmlFor="proj-num" className={fieldLabelClass}>
+                          Index
+                        </label>
+                        <input
+                          id="proj-num"
+                          type="text"
+                          value={projectDraft.number}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({ ...prev, number: event.target.value }))
+                          }
+                          placeholder="01"
+                          className={monoInputClass}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label htmlFor="proj-year" className={fieldLabelClass}>
+                          Year
+                        </label>
+                        <input
+                          id="proj-year"
+                          type="text"
+                          value={projectDraft.year}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({ ...prev, year: event.target.value }))
+                          }
+                          placeholder="2026"
+                          className={monoInputClass}
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="proj-category" className="block text-xs font-bold text-ink">
-                          Kategori
+                        <label htmlFor="proj-category" className={fieldLabelClass}>
+                          Category
                         </label>
                         <input
                           id="proj-category"
@@ -769,12 +1203,13 @@ export function KelolaPage() {
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, category: event.target.value }))
                           }
+                          placeholder="e.g. Automotive Web Platform"
                           className={inputClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="proj-demo-note" className="block text-xs font-bold text-ink">
-                          Label Status Demo
+                        <label htmlFor="proj-demo-note" className={fieldLabelClass}>
+                          Access Status Label
                         </label>
                         <input
                           id="proj-demo-note"
@@ -783,14 +1218,173 @@ export function KelolaPage() {
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, demoNote: event.target.value }))
                           }
+                          placeholder="Private · Local Demo"
                           className={inputClass}
                         />
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                      <label className="flex min-h-[54px] items-start gap-3 rounded-[6px] border border-border/80 bg-canvas/45 px-4 py-3 transition-colors hover:border-border-strong/70">
+                        <input
+                          type="checkbox"
+                          checked={projectDraft.isFeatured}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({
+                              ...prev,
+                              isFeatured: event.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-ink"
+                        />
+                        <span>
+                          <span className="block text-[13.5px] font-medium text-ink">
+                            Show in Selected Work
+                          </span>
+                          <span className="block text-[12px] text-ink-muted">
+                            Display on the public homepage index
+                          </span>
+                        </span>
+                      </label>
+
+                      <label className="flex min-h-[54px] items-start gap-3 rounded-[6px] border border-border/80 bg-canvas/45 px-4 py-3 transition-colors hover:border-border-strong/70">
+                        <input
+                          type="checkbox"
+                          checked={projectDraft.isPrivate}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({
+                              ...prev,
+                              isPrivate: event.target.checked,
+                              repoUrl: event.target.checked ? '' : prev.repoUrl,
+                            }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-ink"
+                        />
+                        <span>
+                          <span className="block text-[13.5px] font-medium text-ink">
+                            Private Repository
+                          </span>
+                          <span className="block text-[12px] text-ink-muted">
+                            Hide GitHub URL and offer local demo instead
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+
+                    {!projectDraft.isPrivate ? (
+                      <div>
+                        <label htmlFor="proj-repo" className={fieldLabelClass}>
+                          GitHub Repository URL
+                        </label>
+                        <input
+                          id="proj-repo"
+                          type="url"
+                          value={projectDraft.repoUrl}
+                          onChange={(event) =>
+                            setProjectDraft((prev) => ({ ...prev, repoUrl: event.target.value }))
+                          }
+                          placeholder="https://github.com/jovankasd/..."
+                          className={monoInputClass}
+                        />
+                      </div>
+                    ) : null}
+                  </fieldset>
+
+                  {/* Section 02: Visual Cover */}
+                  <fieldset className="space-y-4 py-8">
+                    <legend className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+                      <span className="mr-2 font-mono text-[11.5px] font-normal text-ink-muted">
+                        02
+                      </span>
+                      Visual cover
+                    </legend>
+
+                    <div className="grid grid-cols-1 gap-5 rounded-[6px] border border-border/80 bg-canvas/45 p-4 sm:grid-cols-12 sm:items-center sm:p-5">
+                      <div className="sm:col-span-6">
+                        <ProjectVisualPreview
+                          project={livePreviewProject}
+                          previewSrc={projectThumbUpload?.previewUrl ?? null}
+                          size="compact"
+                          decorative
+                        />
+                      </div>
+
+                      <div className="space-y-3.5 sm:col-span-6">
+                        <input
+                          id="proj-thumbnail-file"
+                          ref={projectThumbInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          aria-label="Upload project image"
+                          tabIndex={-1}
+                          onChange={(event) =>
+                            handleProjectThumbFileChange(event.target.files?.[0] ?? null)
+                          }
+                          className="sr-only"
+                        />
+
+                        <div>
+                          {pendingProjectThumbFileName ? (
+                            <p className="font-mono text-[11.5px] text-emerald-800">
+                              Ready to upload · /images/projects/{pendingProjectThumbFileName}
+                            </p>
+                          ) : projectDraft.thumbnailPath.trim() ? (
+                            <p className="font-mono text-[11.5px] text-ink-secondary">
+                              Active image · {projectDraft.thumbnailPath.trim()}
+                            </p>
+                          ) : (
+                            <p className="font-mono text-[11.5px] text-ink-muted">
+                              Using automatic architectural schematic
+                            </p>
+                          )}
+                          <p className="mt-1.5 text-[12.5px] leading-[1.55] text-ink-muted">
+                            PNG, JPG, or WebP up to 4 MB. Uploads automatically to{' '}
+                            <code className="font-mono text-[11.5px] text-ink-secondary">
+                              /images/projects/
+                            </code>{' '}
+                            on publish.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => projectThumbInputRef.current?.click()}
+                            className="inline-flex min-h-[42px] items-center justify-center rounded-[6px] bg-ink px-4 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          >
+                            {hasProjectThumbnail ? 'Replace image' : 'Upload image'}
+                          </button>
+
+                          {hasProjectThumbnail ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearPendingProjectThumb();
+                                setProjectDraft((prev) => ({ ...prev, thumbnailPath: '' }));
+                                setErrorMessage(null);
+                              }}
+                              className="inline-flex min-h-[42px] items-center justify-center rounded-[6px] border border-border bg-surface px-4 text-[13px] font-medium text-ink-secondary transition-colors hover:border-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                            >
+                              Use schematic
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  {/* Section 03: Case Study Copy */}
+                  <fieldset className="space-y-5 py-8">
+                    <legend className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+                      <span className="mr-2 font-mono text-[11.5px] font-normal text-ink-muted">
+                        03
+                      </span>
+                      Case study narrative
+                    </legend>
+
                     <div>
-                      <label htmlFor="proj-summary" className="block text-xs font-bold text-ink">
-                        Ringkasan Singkat
+                      <label htmlFor="proj-summary" className={fieldLabelClass}>
+                        Short Summary
                       </label>
                       <textarea
                         id="proj-summary"
@@ -799,45 +1393,46 @@ export function KelolaPage() {
                         onChange={(event) =>
                           setProjectDraft((prev) => ({ ...prev, summary: event.target.value }))
                         }
-                        className={inputClass}
+                        placeholder="One concise sentence explaining what the system builds and solves."
+                        className={textareaClass}
                       />
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="proj-problem" className="block text-xs font-bold text-ink">
-                          Masalah Lapangan
+                        <label htmlFor="proj-problem" className={fieldLabelClass}>
+                          Field Problem
                         </label>
                         <textarea
                           id="proj-problem"
-                          rows={2}
+                          rows={3}
                           value={projectDraft.problem}
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, problem: event.target.value }))
                           }
-                          className={inputClass}
+                          className={textareaClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="proj-solution" className="block text-xs font-bold text-ink">
-                          Arsitektur &amp; Solusi
+                        <label htmlFor="proj-solution" className={fieldLabelClass}>
+                          Architecture &amp; Solution
                         </label>
                         <textarea
                           id="proj-solution"
-                          rows={2}
+                          rows={3}
                           value={projectDraft.solution}
                           onChange={(event) =>
                             setProjectDraft((prev) => ({ ...prev, solution: event.target.value }))
                           }
-                          className={inputClass}
+                          className={textareaClass}
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="proj-role-stack" className="block text-xs font-bold text-ink">
-                          Peran &amp; Stack Detail
+                        <label htmlFor="proj-role-stack" className={fieldLabelClass}>
+                          Ownership &amp; Stack Detail
                         </label>
                         <textarea
                           id="proj-role-stack"
@@ -849,12 +1444,12 @@ export function KelolaPage() {
                               roleAndStack: event.target.value,
                             }))
                           }
-                          className={inputClass}
+                          className={textareaClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="proj-access" className="block text-xs font-bold text-ink">
-                          Status Akses &amp; Demo
+                        <label htmlFor="proj-access" className={fieldLabelClass}>
+                          Access &amp; Live Demo Note
                         </label>
                         <textarea
                           id="proj-access"
@@ -866,453 +1461,251 @@ export function KelolaPage() {
                               accessAndDemo: event.target.value,
                             }))
                           }
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="proj-stack" className="block text-xs font-bold text-ink">
-                        Daftar Stack (pisahkan dengan koma)
-                      </label>
-                      <input
-                        id="proj-stack"
-                        type="text"
-                        value={projectDraft.stackText}
-                        onChange={(event) =>
-                          setProjectDraft((prev) => ({ ...prev, stackText: event.target.value }))
-                        }
-                        placeholder="React 19, TypeScript, Tailwind CSS"
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="proj-thumbnail" className="block text-xs font-bold text-ink">
-                        Path Thumbnail Proyek (Opsional)
-                      </label>
-                      <input
-                        id="proj-thumbnail"
-                        type="text"
-                        value={projectDraft.thumbnailPath}
-                        onChange={(event) =>
-                          setProjectDraft((prev) => ({
-                            ...prev,
-                            thumbnailPath: event.target.value,
-                          }))
-                        }
-                        placeholder="/images/projects/nama-proyek.webp (kosongkan jika belum ada)"
-                        aria-describedby="proj-thumbnail-hint"
-                        className={inputClass}
-                      />
-                      <p id="proj-thumbnail-hint" className="mt-1 text-xs text-ink-muted">
-                        Path lokal di /images/ berekstensi .png, .jpg, .jpeg, atau .webp. Biarkan
-                        kosong untuk menampilkan slot foto standar.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-6 pt-1">
-                      <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-ink">
-                        <input
-                          type="checkbox"
-                          checked={projectDraft.isFeatured}
-                          onChange={(event) =>
-                            setProjectDraft((prev) => ({
-                              ...prev,
-                              isFeatured: event.target.checked,
-                            }))
-                          }
-                        />
-                        <span>Tampilkan di Featured</span>
-                      </label>
-
-                      <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-ink">
-                        <input
-                          type="checkbox"
-                          checked={projectDraft.isPrivate}
-                          onChange={(event) =>
-                            setProjectDraft((prev) => ({
-                              ...prev,
-                              isPrivate: event.target.checked,
-                              repoUrl: event.target.checked ? '' : prev.repoUrl,
-                            }))
-                          }
-                        />
-                        <span>Repo Privat</span>
-                      </label>
-                    </div>
-
-                    {!projectDraft.isPrivate ? (
-                      <div>
-                        <label htmlFor="proj-repo" className="block text-xs font-bold text-ink">
-                          URL Repositori GitHub (https://)
-                        </label>
-                        <input
-                          id="proj-repo"
-                          type="url"
-                          value={projectDraft.repoUrl}
-                          onChange={(event) =>
-                            setProjectDraft((prev) => ({ ...prev, repoUrl: event.target.value }))
-                          }
-                          placeholder="https://github.com/jovankasd/..."
-                          className={inputClass}
-                        />
-                      </div>
-                    ) : null}
-
-                    <div className="rounded-xl border border-line-light bg-surface-muted/50 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-mono text-xs font-bold text-ink">
-                          DIAGRAM ARSITEKTUR ({projectDraft.architectureNodes.length} NODE · MIN 2,
-                          MAX 5)
-                        </p>
-                        {projectDraft.architectureNodes.length < 5 ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setProjectDraft((prev) => ({
-                                ...prev,
-                                architectureNodes: [
-                                  ...prev.architectureNodes,
-                                  {
-                                    step: String(prev.architectureNodes.length + 1).padStart(
-                                      2,
-                                      '0',
-                                    ),
-                                    title: '',
-                                    subtitle: '',
-                                    tone: 'slate',
-                                  },
-                                ],
-                              }))
-                            }
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                          >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Tambah Node</span>
-                          </button>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-3 space-y-2.5">
-                        {projectDraft.architectureNodes.map((node, index) => (
-                          <div
-                            key={`${index}-${node.step}`}
-                            className="grid grid-cols-1 gap-2 sm:grid-cols-12"
-                          >
-                            <input
-                              type="text"
-                              aria-label={`Judul Node ${index + 1}`}
-                              value={node.title}
-                              onChange={(event) =>
-                                setProjectDraft((prev) => ({
-                                  ...prev,
-                                  architectureNodes: prev.architectureNodes.map((n, i) =>
-                                    i === index ? { ...n, title: event.target.value } : n,
-                                  ),
-                                }))
-                              }
-                              placeholder={`Tahap ${index + 1} (contoh: React UI)`}
-                              className="min-h-[40px] rounded-lg border border-line-light bg-white px-3 text-xs sm:col-span-5"
-                            />
-                            <input
-                              type="text"
-                              aria-label={`Subjudul Node ${index + 1}`}
-                              value={node.subtitle}
-                              onChange={(event) =>
-                                setProjectDraft((prev) => ({
-                                  ...prev,
-                                  architectureNodes: prev.architectureNodes.map((n, i) =>
-                                    i === index ? { ...n, subtitle: event.target.value } : n,
-                                  ),
-                                }))
-                              }
-                              placeholder="Keterangan singkat tahap"
-                              className="min-h-[40px] rounded-lg border border-line-light bg-white px-3 text-xs sm:col-span-5"
-                            />
-                            <div className="flex items-center justify-end sm:col-span-2">
-                              {projectDraft.architectureNodes.length > 2 ? (
-                                <button
-                                  type="button"
-                                  aria-label={`Hapus Node ${index + 1}`}
-                                  onClick={() =>
-                                    setProjectDraft((prev) => ({
-                                      ...prev,
-                                      architectureNodes: prev.architectureNodes
-                                        .filter((_, i) => i !== index)
-                                        .map((n, i) => ({
-                                          ...n,
-                                          step: String(i + 1).padStart(2, '0'),
-                                        })),
-                                    }))
-                                  }
-                                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-line-light bg-white text-ink-secondary hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                                >
-                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={isBusy}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-ink px-6 text-xs font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-                    >
-                      {isBusy ? 'Menyimpan ke GitHub...' : 'Simpan & Publish Proyek'}
-                    </button>
-                  </form>
-                </section>
-
-                <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-5">
-                  <h2 className="text-lg font-bold text-ink">
-                    Daftar Proyek Aktif (src/data/projects.json)
-                  </h2>
-                  <ul className="mt-4 space-y-3">
-                    {projects.map((project, index) => (
-                      <li
-                        key={project.slug}
-                        className="rounded-xl border border-line-light bg-surface-muted/50 p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="font-mono text-[11px] font-bold text-cobalt">
-                              {project.number} · {project.demoNote}
-                            </p>
-                            <p className="mt-0.5 text-sm font-bold text-ink">{project.title}</p>
-                            <p className="font-mono text-[11px] text-ink-secondary">
-                              /proyek/{project.slug}
-                            </p>
-                          </div>
-                          <span className="rounded-full border border-line-light bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink-secondary">
-                            {project.isFeatured ? 'Featured' : 'Arsip'}
-                          </span>
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingProjectSlug(project.slug);
-                              setProjectDraft(projectToDraft(project));
-                              setErrorMessage(null);
-                            }}
-                            className="inline-flex min-h-[44px] items-center rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Naikkan ${project.title}`}
-                            disabled={index === 0 || isBusy}
-                            onClick={() => handleMoveProject(index, -1)}
-                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Turunkan ${project.title}`}
-                            disabled={index === projects.length - 1 || isBusy}
-                            onClick={() => handleMoveProject(index, 1)}
-                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line-light bg-white text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDeleteProject(project.slug)}
-                            className="inline-flex min-h-[44px] items-center rounded-full border border-red-200 bg-white px-4 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              </div>
-            ) : (
-              <div
-                id="panel-certifications"
-                role="tabpanel"
-                aria-labelledby="tab-certifications"
-                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-              >
-                <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-7">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-lg font-bold text-ink">
-                      {editingCertId
-                        ? 'Edit Sertifikasi'
-                        : 'Tambah Sertifikat Baru (Otomatis Munculkan Modul di Beranda)'}
-                    </h2>
-                    {editingCertId ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingCertId(null);
-                          setCertDraft(createEmptyCertDraft());
-                          setCertUpload(null);
-                        }}
-                        className="min-h-[44px] rounded-full border border-line-light px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                      >
-                        Batal Edit
-                      </button>
-                    ) : null}
-                  </div>
-
-                  <form onSubmit={handleCertSubmit} className="mt-4 space-y-4">
-                    <div>
-                      <label htmlFor="cert-title" className="block text-xs font-bold text-ink">
-                        Judul Sertifikasi
-                      </label>
-                      <input
-                        id="cert-title"
-                        type="text"
-                        required
-                        value={certDraft.title}
-                        onChange={(event) =>
-                          setCertDraft((prev) => ({ ...prev, title: event.target.value }))
-                        }
-                        placeholder="Contoh: Associate Cloud & AI Systems"
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="cert-issuer" className="block text-xs font-bold text-ink">
-                          Lembaga Penerbit
-                        </label>
-                        <input
-                          id="cert-issuer"
-                          type="text"
-                          required
-                          value={certDraft.issuer}
-                          onChange={(event) =>
-                            setCertDraft((prev) => ({ ...prev, issuer: event.target.value }))
-                          }
-                          placeholder="Contoh: Dicoding / BNSP"
-                          className={inputClass}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="cert-year" className="block text-xs font-bold text-ink">
-                          Tahun Terbit
-                        </label>
-                        <input
-                          id="cert-year"
-                          type="text"
-                          required
-                          value={certDraft.issuedAt}
-                          onChange={(event) =>
-                            setCertDraft((prev) => ({ ...prev, issuedAt: event.target.value }))
-                          }
-                          placeholder="2026"
-                          className={inputClass}
+                          className={textareaClass}
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="cert-cred-id" className="block text-xs font-bold text-ink">
-                          ID Kredensial (Opsional)
+                        <label htmlFor="proj-stack" className={fieldLabelClass}>
+                          Technology Stack{' '}
+                          <span className="font-normal text-ink-muted">(comma-separated)</span>
                         </label>
                         <input
-                          id="cert-cred-id"
+                          id="proj-stack"
                           type="text"
-                          value={certDraft.credentialId}
+                          value={projectDraft.stackText}
                           onChange={(event) =>
-                            setCertDraft((prev) => ({ ...prev, credentialId: event.target.value }))
+                            setProjectDraft((prev) => ({ ...prev, stackText: event.target.value }))
                           }
+                          placeholder="React 19, TypeScript, Tailwind CSS"
                           className={inputClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="cert-verify" className="block text-xs font-bold text-ink">
-                          Tautan Verifikasi (Opsional)
+                        <label htmlFor="proj-role-proof" className={fieldLabelClass}>
+                          Core Technical Proof{' '}
+                          <span className="font-normal text-ink-muted">(Optional)</span>
                         </label>
                         <input
-                          id="cert-verify"
-                          type="url"
-                          value={certDraft.verifyUrl}
+                          id="proj-role-proof"
+                          type="text"
+                          value={projectDraft.roleProof}
                           onChange={(event) =>
-                            setCertDraft((prev) => ({ ...prev, verifyUrl: event.target.value }))
+                            setProjectDraft((prev) => ({ ...prev, roleProof: event.target.value }))
                           }
-                          placeholder="https://..."
+                          placeholder="e.g. 4-decimal SAW + anonymized XAI fallback"
                           className={inputClass}
                         />
                       </div>
                     </div>
+                  </fieldset>
 
-                    <div>
-                      <label htmlFor="cert-file" className="block text-xs font-bold text-ink">
-                        Upload File Gambar Sertifikat (PNG / JPG / WebP, maks. 2 MB)
-                      </label>
-                      <input
-                        id="cert-file"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(event) => handleCertFileChange(event.target.files?.[0] ?? null)}
-                        className="mt-1.5 block w-full rounded-xl border border-line-light bg-surface-muted/50 px-3.5 py-2.5 text-xs text-ink"
-                      />
-                      {certUpload ? (
-                        <p className="mt-1.5 font-mono text-xs text-emerald-700">
-                          Siap diunggah ke /credentials/{certUpload.safeFileName}
-                        </p>
-                      ) : certDraft.imagePath ? (
-                        <p className="mt-1.5 font-mono text-xs text-ink-secondary">
-                          Gambar saat ini: {certDraft.imagePath}
-                        </p>
+                  {/* Section 04: Architecture Flow */}
+                  <fieldset className="space-y-4 py-8">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <legend className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+                        <span className="mr-2 font-mono text-[11.5px] font-normal text-ink-muted">
+                          04
+                        </span>
+                        Architecture pipeline{' '}
+                        <span className="ml-1.5 font-mono text-[11.5px] font-normal text-ink-muted tabular-nums">
+                          ({projectDraft.architectureNodes.length} / 5)
+                        </span>
+                      </legend>
+
+                      {projectDraft.architectureNodes.length < 5 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProjectDraft((prev) => ({
+                              ...prev,
+                              architectureNodes: [
+                                ...prev.architectureNodes,
+                                {
+                                  step: String(prev.architectureNodes.length + 1).padStart(2, '0'),
+                                  title: '',
+                                  subtitle: '',
+                                  tone: 'slate',
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex min-h-[36px] items-center rounded-[5px] px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          + Add stage
+                        </button>
                       ) : null}
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={isBusy}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-ink px-6 text-xs font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-                    >
-                      {isBusy ? 'Mengunggah & Mempublikasikan...' : 'Publish Sertifikasi ke GitHub'}
-                    </button>
-                  </form>
-                </section>
+                    <div className="divide-y divide-border/70 rounded-[6px] border border-border/80 bg-canvas/45">
+                      {projectDraft.architectureNodes.map((node, index) => (
+                        <div
+                          key={`${index}-${node.step}`}
+                          className="grid grid-cols-1 items-center gap-2.5 p-3 sm:grid-cols-12"
+                        >
+                          <span className="font-mono text-[11px] text-ink-muted tabular-nums sm:col-span-1 sm:text-center">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <input
+                            type="text"
+                            aria-label={`Node ${index + 1} title`}
+                            value={node.title}
+                            onChange={(event) =>
+                              setProjectDraft((prev) => ({
+                                ...prev,
+                                architectureNodes: prev.architectureNodes.map((n, i) =>
+                                  i === index ? { ...n, title: event.target.value } : n,
+                                ),
+                              }))
+                            }
+                            placeholder={`Stage ${index + 1} (e.g. React UI)`}
+                            className="min-h-[40px] rounded-[5px] border border-border bg-surface px-3 text-[13.5px] text-ink placeholder:text-ink-muted/75 focus:border-ink focus:outline-2 focus:outline-offset-0 focus:outline-accent sm:col-span-5"
+                          />
+                          <input
+                            type="text"
+                            aria-label={`Node ${index + 1} subtitle`}
+                            value={node.subtitle}
+                            onChange={(event) =>
+                              setProjectDraft((prev) => ({
+                                ...prev,
+                                architectureNodes: prev.architectureNodes.map((n, i) =>
+                                  i === index ? { ...n, subtitle: event.target.value } : n,
+                                ),
+                              }))
+                            }
+                            placeholder="Short stage role"
+                            className="min-h-[40px] rounded-[5px] border border-border bg-surface px-3 text-[13.5px] text-ink placeholder:text-ink-muted/75 focus:border-ink focus:outline-2 focus:outline-offset-0 focus:outline-accent sm:col-span-4"
+                          />
+                          <div className="flex justify-end sm:col-span-2">
+                            {projectDraft.architectureNodes.length > 2 ? (
+                              <button
+                                type="button"
+                                aria-label={`Remove node ${index + 1}`}
+                                onClick={() =>
+                                  setProjectDraft((prev) => ({
+                                    ...prev,
+                                    architectureNodes: prev.architectureNodes
+                                      .filter((_, i) => i !== index)
+                                      .map((n, i) => ({
+                                        ...n,
+                                        step: String(i + 1).padStart(2, '0'),
+                                      })),
+                                  }))
+                                }
+                                className="inline-flex min-h-[36px] items-center rounded-[5px] px-2.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-red-50 hover:text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                              >
+                                Remove
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </fieldset>
+                </div>
 
-                <section className="rounded-2xl border border-line-light bg-white p-6 lg:col-span-5">
-                  <h2 className="text-lg font-bold text-ink">Status Modul Sertifikasi di Beranda</h2>
-                  <p className="mt-2 rounded-xl border border-line-light bg-surface-muted/60 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
-                    {certifications.length === 0
-                      ? 'Tersembunyi Otomatis (0 sertifikat). Modul sertifikasi dan tautan Navbar akan tampil otomatis segera setelah 1 sertifikat dipublikasikan.'
-                      : `Aktif (${certifications.length} sertifikat). Setiap publikasi memperbarui situs statis dan CV PDF otomatis saat build.`}
+                {/* Anchored Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-canvas/45 px-6 py-4 sm:px-8">
+                  <p className="font-mono text-[11.5px] text-ink-muted">
+                    Commits to src/data/projects.json · {branch}
                   </p>
+                  <button
+                    type="submit"
+                    disabled={isBusy}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-ink px-7 text-[14px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-auto"
+                  >
+                    {isBusy
+                      ? projectThumbUpload
+                        ? 'Uploading image & publishing...'
+                        : 'Publishing to GitHub...'
+                      : 'Save & Publish Project'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        ) : (
+          <div
+            id="panel-certifications"
+            role="tabpanel"
+            aria-labelledby="tab-certifications"
+            className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start"
+          >
+            {/* Left Rail: Homepage Visibility & Published Credentials (4 cols) */}
+            <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
+              <div className="rounded-[8px] border border-border bg-surface p-5">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
+                      certifications.length > 0 ? 'bg-emerald-600' : 'bg-ink-muted/60'
+                    }`}
+                  />
+                  <h2 className="text-[13.5px] font-medium text-ink">
+                    {certifications.length === 0
+                      ? 'Auto-hidden (0 certifications)'
+                      : `Active on homepage (${certifications.length} published)`}
+                  </h2>
+                </div>
+                <p className="mt-2 text-[13px] leading-[1.6] text-ink-secondary">
+                  {certifications.length === 0
+                    ? 'The Certifications module and navigation link stay hidden until at least one credential is published.'
+                    : 'Visible on the public homepage and included automatically in the generated A4 PDF resume.'}
+                </p>
+              </div>
 
-                  {certifications.length > 0 ? (
-                    <ul className="mt-4 space-y-3">
-                      {certifications.map((cert) => (
+              {certifications.length > 0 ? (
+                <div>
+                  <div className="mb-3 flex items-center justify-between px-1">
+                    <h3 className="text-[13px] font-medium text-ink-secondary">
+                      Published credentials
+                    </h3>
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      certifications.json
+                    </span>
+                  </div>
+
+                  <ul className="divide-y divide-border/80 overflow-hidden rounded-[8px] border border-border bg-surface">
+                    {certifications.map((cert) => {
+                      const isEditingThis = editingCertId === cert.id;
+                      return (
                         <li
                           key={cert.id}
-                          className="rounded-xl border border-line-light bg-surface-muted/50 p-4"
+                          className={`relative px-4 py-4 transition-colors ${
+                            isEditingThis ? 'bg-canvas/70' : 'hover:bg-canvas/35'
+                          }`}
                         >
-                          <p className="font-mono text-[11px] font-bold text-cobalt">
+                          <span
+                            aria-hidden="true"
+                            className={`absolute inset-y-0 left-0 w-[3px] ${
+                              isEditingThis ? 'bg-accent' : 'bg-transparent'
+                            }`}
+                          />
+                          <p className="font-mono text-[11px] text-accent">
                             {cert.issuer} · {cert.issuedAt}
                           </p>
-                          <p className="mt-0.5 text-sm font-bold text-ink">{cert.title}</p>
-                          <p className="font-mono text-[11px] text-ink-secondary">
+                          <p className="mt-1 font-display text-[15px] font-medium text-ink">
+                            {cert.title}
+                          </p>
+                          <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted">
                             {cert.imagePath}
                           </p>
-                          <div className="mt-3 flex gap-2">
+                          <div className="mt-3 flex items-center justify-between gap-2">
                             <button
                               type="button"
                               onClick={() => {
                                 setEditingCertId(cert.id);
                                 setCertDraft(certToDraft(cert));
-                                setCertUpload(null);
+                                clearPendingCertUpload();
+                                setErrorMessage(null);
                               }}
-                              className="inline-flex min-h-[44px] items-center rounded-full border border-line-light bg-white px-4 text-xs font-semibold text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                              className={`inline-flex min-h-[36px] items-center rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                isEditingThis
+                                  ? 'bg-ink text-on-dark'
+                                  : 'text-ink hover:bg-surface-subtle/80'
+                              }`}
                             >
                               Edit
                             </button>
@@ -1320,36 +1713,212 @@ export function KelolaPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleDeleteCert(cert.id)}
-                              className="inline-flex min-h-[44px] items-center rounded-full border border-red-200 bg-white px-4 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                              className="inline-flex min-h-[36px] items-center rounded-[5px] px-2.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                             >
-                              Hapus
+                              Delete
                             </button>
                           </div>
                         </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </section>
-              </div>
-            )}
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </aside>
 
-            <footer className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line-dark bg-carbon px-6 py-4 text-white sm:flex-row sm:items-center">
-              <p className="font-mono text-xs text-zinc-300">
-                Keamanan: Validasi skema Zod sebelum commit · PAT tidak pernah tertanam di kode
-                sumber
-              </p>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-zinc-600 bg-white px-5 text-xs font-bold text-ink transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-light"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Hapus Token &amp; Keluar</span>
-              </button>
-            </footer>
-          </main>
+            {/* Right Pane: Certification Editor (8 cols) */}
+            <section className="overflow-hidden rounded-[8px] border border-border bg-surface lg:col-span-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas/35 px-6 py-5 sm:px-8">
+                <div>
+                  <p className="font-mono text-[11px] text-ink-muted">
+                    {editingCertId ? `Editing · ${editingCertId}` : 'New credential draft'}
+                  </p>
+                  <h2 className="mt-1 font-display text-[21px] font-medium tracking-[-0.02em] text-ink">
+                    {editingCertId ? 'Edit Certification' : 'Add New Certification'}
+                  </h2>
+                </div>
+
+                {editingCertId ? (
+                  <button
+                    type="button"
+                    onClick={startNewCert}
+                    className="inline-flex min-h-[40px] items-center rounded-[6px] border border-border bg-surface px-3.5 text-[13px] font-medium text-ink-secondary transition-colors hover:border-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    Cancel edit
+                  </button>
+                ) : null}
+              </div>
+
+              <form onSubmit={handleCertSubmit}>
+                <div className="space-y-5 px-6 py-8 sm:px-8">
+                  <div>
+                    <label htmlFor="cert-title" className={fieldLabelClass}>
+                      Certification Title
+                    </label>
+                    <input
+                      id="cert-title"
+                      type="text"
+                      required
+                      value={certDraft.title}
+                      onChange={(event) =>
+                        setCertDraft((prev) => ({ ...prev, title: event.target.value }))
+                      }
+                      placeholder="e.g. Associate Cloud & AI Systems"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="cert-issuer" className={fieldLabelClass}>
+                        Issuing Organization
+                      </label>
+                      <input
+                        id="cert-issuer"
+                        type="text"
+                        required
+                        value={certDraft.issuer}
+                        onChange={(event) =>
+                          setCertDraft((prev) => ({ ...prev, issuer: event.target.value }))
+                        }
+                        placeholder="e.g. Dicoding / BNSP"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="cert-year" className={fieldLabelClass}>
+                        Issue Year
+                      </label>
+                      <input
+                        id="cert-year"
+                        type="text"
+                        required
+                        value={certDraft.issuedAt}
+                        onChange={(event) =>
+                          setCertDraft((prev) => ({ ...prev, issuedAt: event.target.value }))
+                        }
+                        placeholder="2026"
+                        className={monoInputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="cert-cred-id" className={fieldLabelClass}>
+                        Credential ID <span className="font-normal text-ink-muted">(Optional)</span>
+                      </label>
+                      <input
+                        id="cert-cred-id"
+                        type="text"
+                        value={certDraft.credentialId}
+                        onChange={(event) =>
+                          setCertDraft((prev) => ({ ...prev, credentialId: event.target.value }))
+                        }
+                        placeholder="e.g. CERT-2026-001"
+                        className={monoInputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="cert-verify" className={fieldLabelClass}>
+                        Verification URL{' '}
+                        <span className="font-normal text-ink-muted">(Optional)</span>
+                      </label>
+                      <input
+                        id="cert-verify"
+                        type="url"
+                        value={certDraft.verifyUrl}
+                        onChange={(event) =>
+                          setCertDraft((prev) => ({ ...prev, verifyUrl: event.target.value }))
+                        }
+                        placeholder="https://..."
+                        className={monoInputClass}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Clean Certificate Image Upload Zone */}
+                  <div className="pt-2">
+                    <label htmlFor="cert-file" className={fieldLabelClass}>
+                      Upload Certificate Image{' '}
+                      <span className="font-normal text-ink-muted">
+                        (PNG / JPG / WebP, max 2 MB)
+                      </span>
+                    </label>
+
+                    <div className="mt-2 flex flex-col gap-4 rounded-[6px] border border-border/80 bg-canvas/45 p-4 sm:flex-row sm:items-center sm:p-5">
+                      <input
+                        id="cert-file"
+                        ref={certFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        tabIndex={-1}
+                        onChange={(event) => handleCertFileChange(event.target.files?.[0] ?? null)}
+                        className="sr-only"
+                      />
+
+                      {certPreviewSrc ? (
+                        <div className="h-24 w-36 shrink-0 overflow-hidden rounded-[4px] border border-border bg-surface">
+                          <img
+                            src={certPreviewSrc}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      ) : null}
+
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => certFileInputRef.current?.click()}
+                            className="inline-flex min-h-[42px] items-center justify-center rounded-[6px] bg-ink px-4 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          >
+                            {certUpload || certDraft.imagePath.trim()
+                              ? 'Replace certificate image'
+                              : 'Choose certificate image'}
+                          </button>
+                        </div>
+
+                        {certUpload ? (
+                          <p className="font-mono text-[11.5px] text-emerald-800">
+                            Ready to upload · /credentials/{certUpload.safeFileName}
+                          </p>
+                        ) : certDraft.imagePath ? (
+                          <p className="font-mono text-[11.5px] text-ink-secondary">
+                            Active image · {certDraft.imagePath}
+                          </p>
+                        ) : (
+                          <p className="text-[12.5px] text-ink-muted">
+                            Uploaded automatically to{' '}
+                            <code className="font-mono text-[11.5px] text-ink-secondary">
+                              /credentials/
+                            </code>{' '}
+                            when published.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-canvas/45 px-6 py-4 sm:px-8">
+                  <p className="font-mono text-[11.5px] text-ink-muted">
+                    Commits to src/data/certifications.json · {branch}
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={isBusy}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-ink px-7 text-[14px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-auto"
+                  >
+                    {isBusy ? 'Uploading & publishing...' : 'Publish Certification to GitHub'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

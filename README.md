@@ -1,15 +1,15 @@
 # Realportofolio: Jovanka Surya Dilla
 
-Website portofolio rekayasa sistem web dan orkestrasi agen AI dengan bahasa visual monokrom editorial, dibangun di atas arsitektur statis React 19, Vite 6, TypeScript, Tailwind CSS v4, Three.js, GSAP, dan Zod.
+Static personal portfolio and zero-database GitHub CMS for Jovanka Surya Dilla (Software & AI Engineer), built with React 19, Vite 6, TypeScript, Tailwind CSS v4, GSAP, Lenis, and Zod using a Cool Studio Light editorial design system.
 
-## Fitur Utama
+## Key Features
 
-- **Beranda Spasial Monokrom (`#beranda`)**: Lapisan 3D Three.js teredam pointer (*pointer-damped*) yang berhenti saat diam, rel elips SVG tersinkronisasi untuk 4 kartu peran agen AI, efek hover blur halus pada wordmark `PORTFOLIO`, dan tata letak responsif lintas ponsel hingga layar lebar.
-- **Etalase Karya Pilihan (`#karya`, `/proyek`, `/proyek/:slug`)**: 4 proyek nyata GitHub yang dikurasi dengan slot pratinjau foto `16:10` opsional (`thumbnailPath`), placeholder arsitektural jujur saat foto belum tersedia, filter visibilitas publik/privat di `/proyek`, serta studi kasus dan diagram alur `ArchitectureFlowSvg` lengkap pada halaman detail.
-- **Inspektor Proses AI Interaktif (`#proses`)**: Penelusuran tahap `01` sampai `04` (`INPUT`, `GUARDRAIL & BATAS`, `OUTPUT NYATA`) dalam bahasa lugas tanpa potongan kode mentah, mendukung tombol navigasi maupun panah keyboard.
-- **Profil & Keahlian Terfilter (`#profil`)**: Riwayat pendidikan, filter kategori keahlian interaktif, dan kartu prinsip kerja.
-- **Kontak Aman Privasi & CV PDF Otomatis (`#kontak`)**: Tautan `mailto:` dengan tombol interaktif `Salin Email`, nomor telepon tersamar, serta skrip `prebuild` (`scripts/generate-cv.mjs`) yang otomatis menyusun ulang CV PDF A4 1 halaman (`public/CV_Jovanka_Surya_Dilla_IT.pdf`).
-- **Portal Kelola Tersembunyi (`/kelola`)**: Rute `noindex, nofollow` terhubung ke GitHub Contents API (PAT disimpan di `sessionStorage` tab aktif) dengan validasi skema Zod sebelum commit ke `src/data/projects.json` dan `src/data/certifications.json`.
+- **Full-Bleed Editorial Hero & Studio Navigation (`#top`)**: Cutout portrait stage with scroll-reactive kinetic display typography (plus an accessible pause control and full `prefers-reduced-motion` support), non-sticky hero header, floating magnetic menu orb, curved obsidian side drawer, and curved intro/route transition curtains.
+- **Selected Work & Case Studies (`#work`, `/work`, `/work/:slug`)**: Four verified real-world projects featuring a desktop cursor-tracking preview reel, automatic portrait/landscape screenshot adaptation, bespoke architectural UI schematics when no screenshot is uploaded, visibility filtering on `/work`, and obsidian system blueprint diagrams (`ArchitectureFlowSvg`) on each case study page.
+- **Approach, Stack & Education (`#about`)**: Clean Swiss typographic bands covering engineering principles, production tech stack, and academic background without tag-cloud clutter.
+- **Auto-Hiding Certifications (`#certifications`)**: Stays hidden when `certifications.json` is empty and activates automatically with an accessible inspection modal once credentials are published.
+- **Full-Viewport Obsidian Contact & Automated CV PDF (`#contact`)**: Direct `mailto:` CTA, interactive `Copy email` control, live `Asia/Jakarta` WIB clock, and a deterministic `prebuild` script (`scripts/generate-cv.mjs`) that compiles a 1-page A4 English CV PDF (`public/CV_Jovanka_Surya_Dilla_IT.pdf`).
+- **Private Content Portal (`/kelola`)**: Unlinked `noindex, nofollow` studio workspace connected to the GitHub Contents API (PAT stored exclusively in `sessionStorage`), featuring Zod schema validation, direct PNG/JPG/WebP screenshot & certificate uploads with magic-byte checks, live previews, and conflict-safe commits.
 
 ## Quick Start
 
@@ -20,30 +20,32 @@ npm install
 npm run dev
 ```
 
-## Daftar Perintah
+## Commands
 
-| Perintah | Deskripsi |
+| Command | Description |
 | --- | --- |
-| `npm run dev` | Menjalankan server pengembangan Vite |
-| `npx tsc --noEmit` | Memeriksa tipe TypeScript ketat tanpa output build |
-| `npm test` | Menjalankan seluruh unit test Vitest |
-| `npm run generate:cv` | Membangun ulang `public/CV_Jovanka_Surya_Dilla_IT.pdf` |
-| `npm run build` | Menjalankan `prebuild` CV PDF, `tsc -b`, dan production build Vite |
-| `npm run preview` | Menjalankan pratinjau hasil build produksi |
+| `npm run dev` | Start the Vite development server |
+| `npx tsc --noEmit` | Run strict TypeScript typechecking without emit |
+| `npm test` | Run the full Vitest unit and integration suite |
+| `npm run generate:cv` | Regenerate `public/CV_Jovanka_Surya_Dilla_IT.pdf` |
+| `npm run build` | Generate the A4 CV PDF (`prebuild`), run `tsc -b`, and build `dist/` |
+| `npm run preview` | Preview the production build locally |
 
-## Struktur Arsitektur
+## Architecture
 
 ```text
 src/
-  schemas/        # Kontrak validasi Zod (proyek, profil, sertifikasi, guardrail privasi)
-  data/           # Sumber data statis terkurasi (profile.json, projects.json, certifications.json)
-  services/       # Klien GitHub Contents API dan sanitasi unggahan gambar (/kelola)
-  components/     # Seksi antarmuka (HeroSection, HeroCanvas3D, SelectedWorksSection, dll.)
-  pages/          # Rute publik (HomePage, ProjectsArchivePage, ProjectDetailPage) dan /kelola
+  schemas/        # Zod validation contracts & privacy/anti-slop guardrails
+  data/           # Curated static JSON (profile.json, projects.json, certifications.json)
+  services/       # GitHub Contents API client & raster upload validation (/kelola)
+  components/     # Public editorial sections, smooth scroll, transitions, & visual previews
+  pages/          # Public routes (HomePage, ProjectsArchivePage, ProjectDetailPage) & KelolaPage
 scripts/
-  generate-cv.mjs # Generator PDF CV A4 deterministik berbasis pdf-lib
+  generate-cv.mjs # Deterministic 1-page A4 CV PDF generator using pdf-lib
 docs/
-  decisions/      # Architecture Decision Records (ADR-001 s.d. ADR-003)
+  decisions/      # Architecture Decision Records (ADR-001 to ADR-003)
+DESIGN.md         # Cool Studio Light design tokens, typography, contrast, & motion spec
+vercel.json       # Vercel SPA rewrites, strict CSP headers, and /kelola noindex headers
 ```
 
-Rincian alasan keputusan teknis dan batasan desain terdokumentasi di [docs/decisions](docs/decisions) dan ringkasan rilis di [CHANGELOG.md](CHANGELOG.md).
+See [DESIGN.md](DESIGN.md) for the design system specification and [CHANGELOG.md](CHANGELOG.md) for release history.

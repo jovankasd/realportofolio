@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import projectsRaw from '../../data/projects.json';
 import certificationsRaw from '../../data/certifications.json';
 import profileRaw from '../../data/profile.json';
+import projectsRaw from '../../data/projects.json';
 import { validateCertifications, validateProfile, validateProjects } from '../content';
 
 describe('Content Schemas & Source Truth Guardrails', () => {
-  it('validates the 4 real GitHub projects with 2-5 architecture nodes and solo developer role', () => {
+  it('validates the 4 real GitHub projects with 3-5 architecture nodes and solo developer role', () => {
     const projects = validateProjects(projectsRaw);
     expect(projects).toHaveLength(4);
     expect(projects.map((p) => p.slug)).toEqual([
@@ -16,7 +16,7 @@ describe('Content Schemas & Source Truth Guardrails', () => {
     ]);
     expect(projects[0].architectureNodes).toHaveLength(4);
     for (const p of projects) {
-      expect(p.roleHighlight).toBe('PERAN · SOLO DEVELOPER');
+      expect(p.roleHighlight).toBe('Solo Developer');
       expect(p.architectureNodes.length).toBeLessThanOrEqual(5);
       expect(p.architectureNodes.length).toBeGreaterThanOrEqual(3);
       expect(p.thumbnailPath).toBeUndefined();
@@ -150,48 +150,16 @@ describe('Content Schemas & Source Truth Guardrails', () => {
     }
   });
 
-  it('validates factual profile structure and enforces privacy & copy guardrails', () => {
+  it('validates factual English profile structure and enforces privacy & anti-slop guardrails', () => {
     const profile = validateProfile(profileRaw);
+    expect(profile.identity.roleTag).toBe('Software & AI Engineer');
     expect(profile.contact.phoneDisplay).toBe('+62 8XX-XXXX-XXXX');
     expect(profile.contact.location).toBe('Tangerang Selatan, Indonesia');
-
-    expect(profile.heroMetrics).toEqual([
-      { value: '04', label: 'PROYEK NYATA GITHUB' },
-      { value: 'STATIC', label: 'ARSITEKTUR CEPAT' },
-      { value: 'S1 TI', label: 'UNPAM · 2023–SKRG' },
-    ]);
-    expect(profile.orbitCards).toHaveLength(4);
-    expect(profile.orbitCards[2].description).toBe('Web cepat, responsif & mudah dikelola');
-    expect(profile.orbitCards[2].description).not.toMatch(/React|Three\.js|\/kelola/i);
-
-    expect(profile.aiProcessSteps).toHaveLength(4);
-    for (const step of profile.aiProcessSteps) {
-      expect(step.input.trim().length).toBeGreaterThan(0);
-      expect(step.guardrail.trim().length).toBeGreaterThan(0);
-      expect(step.output.trim().length).toBeGreaterThan(0);
-      expect(`${step.input} ${step.guardrail} ${step.output}`).not.toMatch(
-        /Decimal\(|BaseModel|saw_engine\.py|xai_service\.py|\/kelola/i,
-      );
-    }
-
-    expect(() =>
-      validateProfile({
-        ...profile,
-        aiProcessSteps: [
-          { ...profile.aiProcessSteps[0], guardrail: '   ' },
-          ...profile.aiProcessSteps.slice(1),
-        ],
-      }),
-    ).toThrow();
+    expect(profile.principles).toHaveLength(3);
     expect(profile.education.map((e) => e.institution)).toEqual([
       'Universitas Pamulang',
       'SMA Negeri 10 Tangerang Selatan',
     ]);
-    expect(profile.codeProofs).toHaveLength(2);
-    expect(profile.codeProofs[0].filePath).toContain('saw_engine.py');
-    expect(profile.codeProofs[0].code).toContain('PRECISION = Decimal("0.0001")');
-    expect(profile.codeProofs[1].filePath).toContain('xai_service.py');
-    expect(profile.codeProofs[1].code).toContain('class XaiNarrative(BaseModel):');
 
     expect(() =>
       validateProfile({
@@ -210,7 +178,7 @@ describe('Content Schemas & Source Truth Guardrails', () => {
     expect(() =>
       validateProfile({
         ...profile,
-        principleQuote: { ...profile.principleQuote, text: 'Solusi hemat biaya Rp 0' },
+        identity: { ...profile.identity, heroBio: 'Solusi hemat biaya Rp 0' },
       }),
     ).toThrow();
 

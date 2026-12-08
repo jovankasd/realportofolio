@@ -31,17 +31,17 @@ describe('CertificationsSection auto-hide & modal proof', () => {
 
     expect(screen.getByText('Associate AI Engineer')).toBeInTheDocument();
     expect(screen.getByText(/Dicoding/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Verifikasi Kredensial/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Verify credential/i })).toHaveAttribute(
       'href',
       'https://www.dicoding.com/certificates/DIC-2026-001',
     );
 
-    const openBtn = screen.getByRole('button', { name: /Lihat Bukti Sertifikat/i });
+    const openBtn = screen.getByRole('button', { name: /Inspect certificate/i });
     fireEvent.click(openBtn);
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
-    expect(screen.getByAltText(/Bukti sertifikat Associate AI Engineer/i)).toHaveAttribute(
+    expect(screen.getByAltText(/Full certificate image for Associate AI Engineer/i)).toHaveAttribute(
       'src',
       '/credentials/cert-ai.png',
     );

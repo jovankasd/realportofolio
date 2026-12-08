@@ -2,137 +2,110 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import profileRaw from '../../data/profile.json';
-import { validateProfile } from '../../schemas/content';
-import { HeroCanvas3D } from '../HeroCanvas3D';
+import projectsRaw from '../../data/projects.json';
+import { validateProfile, validateProjects } from '../../schemas/content';
 import { HeroSection } from '../HeroSection';
 
 const profile = validateProfile(profileRaw);
+const projects = validateProjects(projectsRaw);
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-describe('HeroSection & Navbar', () => {
-  it('renders Porcelain Cyclorama backdrop, outline PORTFOLIO, grounded portrait, 4 orbit cards, 3 stats, and hides Certifications when empty', () => {
+describe('HeroSection & Studio Navbar', () => {
+  it('renders non-sticky studio header, full-bleed cutout portrait hero, single semantic H1, kinetic marquee with pause control, and hides Certifications when empty', () => {
     const { container } = render(
       <MemoryRouter>
-        <HeroSection profile={profile} projectCount={4} hasCertifications={false} />
+        <HeroSection profile={profile} projects={projects} hasCertifications={false} />
       </MemoryRouter>,
     );
 
     const header = container.querySelector('header');
-    expect(header).toHaveClass('fixed', 'top-0', 'z-50');
+    expect(header).toBeInTheDocument();
+    expect(header).not.toHaveClass('fixed');
+    expect(screen.getByText('Code by Jovanka')).toBeInTheDocument();
 
-    const section = container.querySelector('section#beranda');
+    const orbWrap = screen.getByTestId('floating-menu-orb-wrap');
+    expect(orbWrap).toHaveClass('scale-0', 'opacity-0');
+
+    const section = container.querySelector('section#top');
     expect(section).toBeInTheDocument();
-    expect(section).toHaveClass('bg-porcelain-cyclorama');
 
-    const outlineBackdrop = screen.getByTestId('hero-outline-wordmark');
-    expect(outlineBackdrop).toBeInTheDocument();
-    expect(outlineBackdrop).toHaveAttribute('aria-label', 'PORTFOLIO');
-    expect(outlineBackdrop).toHaveClass('hero-outline-text');
-    expect(outlineBackdrop.querySelectorAll('.hero-outline-letter')).toHaveLength(9);
+    // Only one semantic h1 even with duplicated kinetic marquee visual copies
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Jovanka Surya Dilla');
+    expect(screen.getByText('Software & AI Engineer')).toBeInTheDocument();
 
     const portrait = screen.getByAltText(/Jovanka Surya Dilla/i);
     expect(portrait).toHaveAttribute('src', '/images/FotoSaya_cutout.png');
-    expect(portrait).toHaveClass('object-bottom');
-    expect(portrait.parentElement).toHaveClass('lg:bottom-0');
+    expect(portrait).toHaveAttribute('loading', 'eager');
 
-    expect(container.querySelector('[data-testid="hero-bottom-bar"]')).not.toBeInTheDocument();
+    expect(screen.getByText('04 shipped systems')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Selected work$/i })).toHaveAttribute('href', '#work');
+    expect(screen.getByRole('link', { name: /Resume \(PDF\)/i })).toHaveAttribute(
+      'href',
+      '/CV_Jovanka_Surya_Dilla_IT.pdf',
+    );
+    expect(screen.getByRole('link', { name: /^GitHub$/i })).toHaveAttribute(
+      'href',
+      profile.contact.githubUrl,
+    );
 
-    expect(screen.getByText(/01 · AGEN ARSITEK/i)).toBeInTheDocument();
-    expect(screen.getByText(/Arsitektur efisien & skema data aman/i)).toBeInTheDocument();
-    expect(screen.getByText(/02 · AGEN UI \/ UX/i)).toBeInTheDocument();
-    expect(screen.getByText(/Monokrom editorial & kontras WCAG/i)).toBeInTheDocument();
-    expect(screen.getByText(/03 · AGEN ENGINEER/i)).toBeInTheDocument();
-    expect(screen.getByText(/Web cepat, responsif & mudah dikelola/i)).toBeInTheDocument();
-    expect(screen.getByText(/04 · AGEN AUDITOR/i)).toBeInTheDocument();
-    expect(screen.getByText(/Uji Vitest & nol data fiktif/i)).toBeInTheDocument();
+    // Regression guard: neither Hero overlay container may intercept pointer events over sibling controls
+    expect(screen.getByTestId('hero-bottom-scrim')).toHaveClass('pointer-events-none', 'z-20');
+    expect(screen.getByTestId('hero-editorial-anchors')).toHaveClass('pointer-events-none', 'z-30');
 
-    const orbitList = screen.getByRole('list', { name: /Empat peran orkestrasi agen AI/i });
-    expect(orbitList).not.toHaveTextContent(/React|Three\.js|\/kelola/i);
+    // Accessible pause control for continuous kinetic text (R-39)
+    expect(screen.getByTestId('hero-kinetic-track')).toBeInTheDocument();
+    const pauseBtn = screen.getByRole('button', { name: /Pause text motion/i });
+    expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pauseBtn);
+    expect(screen.getByRole('button', { name: /Resume text motion/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByTestId('hero-kinetic-track')).not.toBeInTheDocument();
 
-    const metricsList = screen.getByRole('list', { name: /Ringkasan capaian teknis/i });
-    expect(metricsList).toHaveTextContent(/04\s+PROYEK NYATA GITHUB/i);
-    expect(metricsList).toHaveTextContent(/STATIC\s+ARSITEKTUR CEPAT/i);
-    expect(metricsList).toHaveTextContent(/S1 TI\s+UNPAM · 2023–SKRG/i);
+    expect(screen.queryByRole('link', { name: /Certifications/i })).not.toBeInTheDocument();
 
-    expect(screen.queryByRole('link', { name: /Sertifikasi/i })).not.toBeInTheDocument();
+    // No AI-slop relics
+    expect(screen.queryByText(/^PORTFOLIO$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI ORBIT/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AGEN ARSITEK/i)).not.toBeInTheDocument();
 
     const links = screen.getAllByRole('link');
     expect(links.some((link) => link.getAttribute('href')?.includes('/kelola'))).toBe(false);
     expect(container.textContent ?? '').not.toMatch(/Cikini|Rp\s*0|hemat biaya|\/kelola|\u2014/i);
   });
 
-  it('shows Certifications link when hasCertifications is true, formats dynamic projectCount, and toggles mobile menu via keyboard', () => {
+  it('reveals floating magnetic orb on scroll, opens Curved Obsidian Studio Drawer, shows Certifications when populated, and closes on Escape', () => {
     render(
       <MemoryRouter>
-        <HeroSection profile={profile} projectCount={5} hasCertifications={true} />
+        <HeroSection profile={profile} projects={projects} hasCertifications={true} />
       </MemoryRouter>,
     );
 
-    const certLink = screen.getByRole('link', { name: /Sertifikasi/i });
+    const certLink = screen.getByRole('link', { name: /Certifications/i });
     expect(certLink).toBeInTheDocument();
-    expect(certLink).toHaveAttribute('href', '#sertifikasi');
+    expect(certLink).toHaveAttribute('href', '#certifications');
 
-    expect(
-      screen.getByRole('list', { name: /Ringkasan capaian teknis/i }),
-    ).toHaveTextContent(/05\s+PROYEK NYATA GITHUB/i);
+    Object.defineProperty(window, 'scrollY', { value: 320, configurable: true });
+    fireEvent.scroll(window);
 
-    const toggleButton = screen.getByRole('button', { name: /buka menu navigasi/i });
-    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    const orbWrap = screen.getByTestId('floating-menu-orb-wrap');
+    expect(orbWrap).toHaveClass('scale-100', 'opacity-100');
 
-    fireEvent.click(toggleButton);
-    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: /tutup menu navigasi/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /Sertifikasi/i }).length).toBeGreaterThanOrEqual(2);
+    const floatingOrbBtn = screen.getByRole('button', { name: /open floating navigation menu/i });
+    expect(floatingOrbBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(floatingOrbBtn);
+    expect(screen.getByRole('dialog', { name: /Studio navigation/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Certifications/i }).length).toBeGreaterThanOrEqual(2);
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: /buka menu navigasi/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-  });
-});
-
-describe('HeroCanvas3D resilience', () => {
-  it('renders fallback safely in jsdom without WebGL and unmounts without console errors', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { unmount } = render(<HeroCanvas3D />);
-
-    const canvasStage = screen.getByTestId('hero-canvas-3d');
-    expect(canvasStage).toBeInTheDocument();
-    expect(canvasStage).toHaveAttribute('data-render-mode', 'fallback');
-    expect(canvasStage).toHaveAttribute('aria-hidden', 'true');
-
-    unmount();
-    expect(errorSpy).not.toHaveBeenCalled();
-  });
-
-  it('respects prefers-reduced-motion: reduce without scheduling animation frames', () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    );
-    const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
-
-    try {
-      render(<HeroCanvas3D />);
-      const canvasStage = screen.getByTestId('hero-canvas-3d');
-      expect(canvasStage).toHaveAttribute('data-motion', 'reduced');
-      expect(rafSpy).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(screen.queryByRole('dialog', { name: /Studio navigation/i })).not.toBeInTheDocument();
   });
 });

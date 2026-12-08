@@ -8,6 +8,7 @@ import {
   PAT_STORAGE_KEY,
   saveStoredPat,
   validateCertificateImageFile,
+  validateProjectThumbnailFile,
 } from '../githubCms';
 
 beforeEach(() => {
@@ -78,6 +79,36 @@ describe('Certificate image validation guardrails', () => {
     expect(() =>
       validateCertificateImageFile({ name: 'big.png', type: 'image/png', size: 3 * 1024 * 1024 }),
     ).toThrow(/2 MB/i);
+  });
+
+  it('validates project thumbnail files <= 4 MB, applies slug prefix cleanly, and rejects unsafe files', () => {
+    expect(
+      validateProjectThumbnailFile(
+        { name: 'Screenshot Dashboard.PNG', type: 'image/png', size: 3 * 1024 * 1024 },
+        'dealer-pro',
+      ),
+    ).toEqual({ safeFileName: 'dealer-pro-screenshot-dashboard.png' });
+
+    expect(
+      validateProjectThumbnailFile(
+        { name: 'dealer-pro-cover.webp', type: 'image/webp', size: 1_000_000 },
+        'dealer-pro',
+      ),
+    ).toEqual({ safeFileName: 'dealer-pro-cover.webp' });
+
+    expect(() =>
+      validateProjectThumbnailFile(
+        { name: 'xss.svg', type: 'image/svg+xml', size: 1024 },
+        'dealer-pro',
+      ),
+    ).toThrow(/PNG, JPG, atau WebP/i);
+
+    expect(() =>
+      validateProjectThumbnailFile(
+        { name: 'huge.png', type: 'image/png', size: 5 * 1024 * 1024 },
+        'dealer-pro',
+      ),
+    ).toThrow(/4 MB/i);
   });
 });
 
@@ -207,6 +238,38 @@ describe('GitHubCmsClient Contents API operations & error mapping', () => {
 
     await expect(
       client.uploadCertificateImage('spoof.png', encodeUtf8Base64('<svg onload="alert(1)"></svg>')),
+    ).rejects.toThrow(/PNG, JPG, atau WebP/i);
+  });
+
+  it('uploads project thumbnails to public/images/projects/ and enforces image magic bytes', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ message: 'Not Found' }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ content: { sha: 'thumb-sha-1' } }),
+      });
+
+    const client = new GitHubCmsClient({
+      token: 'ghp_test',
+      owner: 'jovankasd',
+      repo: 'realportofolio',
+      branch: 'main',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const uploaded = await client.uploadProjectThumbnail('dealer-pro-preview.png', 'iVBORw0KGgo=');
+    expect(uploaded).toEqual({
+      thumbnailPath: '/images/projects/dealer-pro-preview.png',
+      sha: 'thumb-sha-1',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://api.github.com/repos/jovankasd/realportofolio/contents/public/images/projects/dealer-pro-preview.png',
+    );
+
+    await expect(
+      client.uploadProjectThumbnail('bad.png', encodeUtf8Base64('<svg></svg>')),
     ).rejects.toThrow(/PNG, JPG, atau WebP/i);
   });
 });

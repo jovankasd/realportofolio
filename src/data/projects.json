@@ -2,16 +2,17 @@
   {
     "slug": "spk-bansos-jurangmangu-barat",
     "number": "01",
+    "year": "2026",
     "title": "SPK Bansos Hibrida",
-    "subtitle": "SAW + GEMINI XAI · SKRIPSI",
-    "category": "Proyek Skripsi · Sistem Pendukung Keputusan",
-    "roleHighlight": "PERAN · SOLO DEVELOPER",
-    "roleProof": "Skor 4 desimal + Fallback XAI",
-    "summary": "Skor SAW 4 desimal di Django + narasi Gemini berpayload anonim & fallback aturan untuk seleksi KPM Bansos RT 003/RW 01 Kel. Jurangmangu Barat.",
-    "problem": "Seleksi penerima bantuan sosial di RT 003/RW 01 Kel. Jurangmangu Barat membutuhkan perankingan yang adil sekaligus penjelasan yang mudah dipahami warga tanpa membocorkan data identitas pribadi ke layanan AI eksternal.",
-    "solution": "Menerapkan prinsip SAW menentukan peringkat, LLM menjelaskan hasilnya. Bobot kriteria dikunci per periode (1,0000), warga Tidak Memenuhi Syarat (TMS) disaring sebelum normalisasi, tie-breaker 4 tingkat dijalankan secara deterministik, dan Gemini API hanya menerima payload anonim dengan fallback aturan lokal serta ekspor PDF Berita Acara lewat ReportLab.",
-    "roleAndStack": "Pengembang tunggal (solo developer) yang merancang arsitektur penuh, engine SAW presisi 4 desimal, integrasi Gemini XAI, serta pengujian otomatis di Pytest, Vitest, dan GitHub Actions CI.",
-    "accessAndDemo": "Repositori bersifat privat untuk menjaga privasi dokumen skripsi dan data wilayah. Demonstrasi aplikasi penuh beserta ekspor Berita Acara PDF tersedia secara lokal saat pertemuan langsung.",
+    "subtitle": "SAW + Gemini XAI · Thesis",
+    "category": "Decision Support System",
+    "roleHighlight": "Solo Developer",
+    "roleProof": "4-decimal SAW + anonymized XAI fallback",
+    "summary": "Hybrid decision support engine for social-aid recipient selection in RT 003/RW 01 Jurangmangu Barat, pairing 4-decimal Django SAW scoring with anonymized Gemini explanations and deterministic fallback.",
+    "problem": "Local neighborhood administrators in RT 003/RW 01 Jurangmangu Barat needed transparent social-aid rankings and plain-language explanations for residents without exposing citizen personal data to external AI APIs.",
+    "solution": "Built around one rule: SAW computes the ranking, and the LLM explains the output. Criteria weights lock per period to 1.0000, ineligible households (TMS) are filtered before normalization, a 4-level deterministic tie-breaker resolves equal scores, and Gemini only receives anonymized payloads with a local rule-based fallback and official ReportLab PDF exports.",
+    "roleAndStack": "Solo developer responsible for full system architecture, the 4-decimal Decimal SAW calculation engine, anonymized Gemini XAI service, React interface, and automated test suites in Pytest, Vitest, and GitHub Actions CI.",
+    "accessAndDemo": "Repository is private to protect thesis documents and neighborhood data. Full live walkthrough including ReportLab official minutes PDF export is available locally on request.",
     "stack": [
       "React 18",
       "TypeScript",
@@ -27,32 +28,32 @@
     "isFeatured": true,
     "isPrivate": true,
     "repoUrl": null,
-    "demoNote": "Privat · Demo Lokal",
+    "demoNote": "Private · Local Demo",
     "cardTheme": "carbon",
     "accentColor": "indigo",
     "architectureNodes": [
       {
         "step": "01",
         "title": "React 18 + TS",
-        "subtitle": "Antarmuka Warga & Admin",
+        "subtitle": "Resident & Admin Workspace",
         "tone": "dark"
       },
       {
         "step": "02",
         "title": "Django REST + JWT",
-        "subtitle": "Otorisasi Wilayah & Snapshot",
+        "subtitle": "Region Auth & Weight Snapshot",
         "tone": "slate"
       },
       {
         "step": "03",
-        "title": "Engine SAW Decimal",
-        "subtitle": "Skor 4 Desimal & Filter TMS",
+        "title": "Decimal SAW Engine",
+        "subtitle": "4-Decimal Score & TMS Filter",
         "tone": "accent"
       },
       {
         "step": "04",
         "title": "Gemini XAI + Fallback",
-        "subtitle": "Narasi Payload Anonim",
+        "subtitle": "Anonymized Narrative & PDF",
         "tone": "dark"
       }
     ]
@@ -60,16 +61,17 @@
   {
     "slug": "projek-auto-company",
     "number": "02",
+    "year": "2025",
     "title": "Dealer Pro",
-    "subtitle": "SHOWROOM 2.5D & BENGKEL",
-    "category": "Portal Otomotif · Laravel Monolith",
-    "roleHighlight": "PERAN · SOLO DEVELOPER",
-    "roleProof": "Tiket TD-/SRV- + Lock Stok Atomik",
-    "summary": "Platform portal otomotif Laravel 11 monolith: showroom interaktif 2.5D, katalog suku cadang OEM, booking tanpa login (TD-/SRV-), lacak tiket publik, dan penguncian stok atomik.",
-    "problem": "Calon pembeli mobil dan pelanggan bengkel sering kesulitan melihat katalog kendaraan beserta estimasi suku cadang dan memantau status antrean servis secara real-time tanpa keharusan membuat akun terlebih dahulu.",
-    "solution": "Membangun monolith Laravel 11 + Blade + Tailwind CSS + Alpine.js dengan showroom interaktif 2.5D (Swiper + GSAP), alur Test Drive (TD-) dan Booking Servis (SRV-) tanpa login dengan pelacakan tiket publik, work order bengkel memakai penguncian stok atomik (lockForUpdate), 4 peran staf internal (/logind), notifikasi multi-kanal, serta dokumentasi ADR-001 s.d. ADR-008.",
-    "roleAndStack": "Pengembang tunggal (solo developer) yang membangun skema basis data, logika work order bengkel, otorisasi 4 peran staf, antarmuka showroom 2.5D, serta dokumentasi keputusan arsitektur (ADR).",
-    "accessAndDemo": "Repositori publik tersedia di GitHub (jovankasd/projek_auto-company) lengkap dengan dokumentasi ADR-001 sampai ADR-008 dan dapat didemokan langsung secara lokal.",
+    "subtitle": "2.5D Showroom & Workshop",
+    "category": "Automotive Web Platform",
+    "roleHighlight": "Solo Developer",
+    "roleProof": "Public TD-/SRV- tickets + atomic stock locking",
+    "summary": "Laravel 11 automotive monolith featuring an interactive 2.5D vehicle showroom, OEM parts catalog, account-free Test Drive and Service booking (TD-/SRV-), and atomic workshop inventory locks.",
+    "problem": "Car buyers and service customers often struggle to browse vehicles, check OEM part estimates, and track workshop queues without registering for an account first.",
+    "solution": "Engineered a Laravel 11 + Blade + Tailwind CSS + Alpine.js monolith with a 2.5D showroom (Swiper + GSAP), login-free Test Drive (TD-) and Service (SRV-) booking with public ticket tracking, workshop work orders protected by atomic database locks (lockForUpdate), 4 internal staff roles, multi-channel notifications, and ADR-001 through ADR-008.",
+    "roleAndStack": "Solo developer who designed the relational schema, atomic work-order inventory logic, 4-role staff authorization, 2.5D showroom interface, Pest tests, and architecture decision records.",
+    "accessAndDemo": "Public repository available on GitHub (jovankasd/projek_auto-company) with full ADR-001 to ADR-008 documentation and local setup.",
     "stack": [
       "Laravel 11",
       "PHP",
@@ -83,26 +85,26 @@
     "isFeatured": true,
     "isPrivate": false,
     "repoUrl": "https://github.com/jovankasd/projek_auto-company",
-    "demoNote": "Publik · GitHub",
+    "demoNote": "Public · GitHub",
     "cardTheme": "white",
     "accentColor": "indigo",
     "architectureNodes": [
       {
         "step": "01",
-        "title": "Showroom 2.5D",
-        "subtitle": "Swiper + GSAP & Katalog OEM",
+        "title": "2.5D Showroom",
+        "subtitle": "Swiper + GSAP & OEM Catalog",
         "tone": "dark"
       },
       {
         "step": "02",
-        "title": "Booking Slot",
-        "subtitle": "Tiket Publik TD- & SRV-",
+        "title": "Ticket Queue",
+        "subtitle": "Public TD- & SRV- Tracking",
         "tone": "accent"
       },
       {
         "step": "03",
-        "title": "Lock Stok Atomik",
-        "subtitle": "Work Order lockForUpdate",
+        "title": "Atomic Stock Lock",
+        "subtitle": "Work Orders via lockForUpdate",
         "tone": "slate"
       }
     ]
@@ -110,16 +112,17 @@
   {
     "slug": "asisten-rt-003",
     "number": "03",
+    "year": "2025",
     "title": "Asisten RT 003",
-    "subtitle": "PWA WARGA OFFLINE-FIRST",
-    "category": "Aplikasi Administrasi Warga · PWA Offline-First",
-    "roleHighlight": "PERAN · SOLO DEVELOPER",
-    "roleProof": "Link WA #d= + Ekspor PDF A4 Resmi",
-    "summary": "Aplikasi mobile offline-first dengan arsitektur efisien tanpa langganan server: pengisian Surat Pengantar lewat link WhatsApp (#wa= / #d=), terbitan PDF A4 resmi, dan Kas Pos Amplop.",
-    "problem": "Pengurus RT membutuhkan pencatatan kas iuran warga yang transparan sekaligus penerbitan surat pengantar resmi yang cepat tanpa membebani warga dengan biaya server bulanan atau koneksi internet yang selalu stabil.",
-    "solution": "Merancang PWA mobile-first offline-first berbasis React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + vite-plugin-pwa + jsPDF. Pengisian mandiri Surat Pengantar melalui parameter tautan WhatsApp (#wa= / #d=) menghasilkan PDF A4 resmi langsung di perangkat, sementara Kas RT Pos Amplop (Satpam, Sampah, Kas Umum) sinkron dengan ceklis iuran bulanan dan salin laporan WA 1-klik.",
-    "roleAndStack": "Pengembang tunggal (solo developer) yang merancang struktur data lokal aman privasi, parser parameter link WhatsApp, generator PDF A4 jsPDF, dan antarmuka PWA mobile-first.",
-    "accessAndDemo": "Repositori privat demi menjaga privasi data warga dan pengurus RT. Aplikasi siap dijalankan dan didemokan langsung lewat perangkat seluler maupun desktop.",
+    "subtitle": "Offline-First Civic PWA",
+    "category": "Civic Operations PWA",
+    "roleHighlight": "Solo Developer",
+    "roleProof": "WhatsApp #d= link forms + offline A4 PDF",
+    "summary": "Mobile offline-first Progressive Web App requiring no recurring server subscriptions: WhatsApp link-based referral letter forms (#wa= / #d=), client-side A4 PDF generation, and envelope cash ledgers.",
+    "problem": "Neighborhood officers needed transparent monthly dues tracking and fast official referral letters without recurring server subscriptions or reliable mobile internet connectivity.",
+    "solution": "Built an offline-first PWA using React 19, TypeScript, Vite 6, Tailwind CSS 4, vite-plugin-pwa, and jsPDF. Residents self-fill referral letters via compact WhatsApp URL hash parameters (#wa= / #d=) that render official A4 PDFs directly on device, paired with envelope cash books (Security, Sanitation, General Fund) and 1-click WhatsApp report copying.",
+    "roleAndStack": "Solo developer responsible for privacy-first local storage design, WhatsApp URL parameter parser, jsPDF official A4 layout generator, and mobile PWA experience.",
+    "accessAndDemo": "Repository is private to safeguard resident and neighborhood officer privacy. Available for direct mobile and desktop demonstration.",
     "stack": [
       "React 19",
       "TypeScript",
@@ -131,26 +134,26 @@
     "isFeatured": true,
     "isPrivate": true,
     "repoUrl": null,
-    "demoNote": "Privat · Demo Lokal",
+    "demoNote": "Private · Local Demo",
     "cardTheme": "graphite",
     "accentColor": "emerald",
     "architectureNodes": [
       {
         "step": "01",
-        "title": "Link WA #d=",
-        "subtitle": "Isi Mandiri Data Surat",
+        "title": "WhatsApp #d= Link",
+        "subtitle": "Self-Service Letter Payload",
         "tone": "dark"
       },
       {
         "step": "02",
-        "title": "Verifikasi RT",
-        "subtitle": "Kas Pos Amplop & Iuran",
+        "title": "Local Ledger",
+        "subtitle": "Envelope Cash & Dues Sync",
         "tone": "accent"
       },
       {
         "step": "03",
-        "title": "PDF A4 Resmi",
-        "subtitle": "Ekspor Offline via jsPDF",
+        "title": "Official A4 PDF",
+        "subtitle": "On-Device Export via jsPDF",
         "tone": "slate"
       }
     ]
@@ -158,16 +161,17 @@
   {
     "slug": "sentiment-analysis-web",
     "number": "04",
+    "year": "2025",
     "title": "Sentimen IndoBERT",
-    "subtitle": "NLP ANALISIS ULASAN",
-    "category": "Proyek Akademik AI · Natural Language Processing",
-    "roleHighlight": "PERAN · SOLO DEVELOPER",
-    "roleProof": "IndoBERT Lazy-Load + Chart.js",
-    "summary": "Aplikasi web NLP Python + Flask + PyTorch memakai model IndoBERT untuk mengklasifikasikan ulasan bahasa Indonesia (Positif, Netral, Negatif) dengan lazy loading dan Chart.js.",
-    "problem": "Analisis manual atas ratusan ulasan teks berbahasa Indonesia sering lambat dan tidak konsisten dalam mengenali sentimen Positif, Netral, atau Negatif beserta kata kunci dominan.",
-    "solution": "Mengembangkan aplikasi web Flask + PyTorch + HuggingFace (w11wo/indonesian-roberta-base-sentiment-classifier) dengan teknik lazy loading agar memori tetap ringan, penyaring kata kasar (profanity fallback), tema antarmuka dinamis sesuai hasil sentimen, serta visualisasi distribusi grafik Chart.js dan Wordcloud.",
-    "roleAndStack": "Pengembang tunggal (solo developer) untuk proyek akademik Mata Kuliah Kecerdasan Buatan menggunakan Python, Flask, PyTorch, HuggingFace Transformers, Chart.js, dan Wordcloud.",
-    "accessAndDemo": "Repositori publik tersedia lengkap di GitHub (jovankasd/sentiment-analysis-web) beserta kode inferensi dan tampilan web.",
+    "subtitle": "Indonesian NLP Classifier",
+    "category": "Applied NLP System",
+    "roleHighlight": "Solo Developer",
+    "roleProof": "Lazy-loaded IndoBERT + Chart.js visuals",
+    "summary": "Python, Flask, and PyTorch web application powered by HuggingFace IndoBERT to classify Indonesian reviews into Positive, Neutral, or Negative sentiment with lazy model loading and Chart.js visualizations.",
+    "problem": "Manually reviewing hundreds of Indonesian text comments is slow and inconsistent when tracking sentiment distribution and dominant keywords.",
+    "solution": "Built a Flask + PyTorch + HuggingFace (w11wo/indonesian-roberta-base-sentiment-classifier) web app with lazy model initialization to keep startup memory lean, a profanity fallback filter, dynamic sentiment-responsive UI cues, and Chart.js plus Wordcloud output.",
+    "roleAndStack": "Solo developer for an Artificial Intelligence university course project covering Python, Flask, PyTorch inference, HuggingFace Transformers, Chart.js, and Wordcloud generation.",
+    "accessAndDemo": "Public repository available on GitHub (jovankasd/sentiment-analysis-web) with full inference pipeline and web UI.",
     "stack": [
       "Python",
       "Flask",
@@ -179,26 +183,26 @@
     "isFeatured": true,
     "isPrivate": false,
     "repoUrl": "https://github.com/jovankasd/sentiment-analysis-web",
-    "demoNote": "Publik · GitHub",
+    "demoNote": "Public · GitHub",
     "cardTheme": "mist",
     "accentColor": "indigo",
     "architectureNodes": [
       {
         "step": "01",
-        "title": "Input Teks",
-        "subtitle": "Filter Kata Kasar & Praolah",
+        "title": "Text Intake",
+        "subtitle": "Cleaning & Profanity Fallback",
         "tone": "dark"
       },
       {
         "step": "02",
         "title": "IndoBERT Lazy-Load",
-        "subtitle": "Klasifikasi PyTorch 3 Kelas",
+        "subtitle": "3-Class PyTorch Inference",
         "tone": "accent"
       },
       {
         "step": "03",
-        "title": "Chart.js & Wordcloud",
-        "subtitle": "Visualisasi & Tema Dinamis",
+        "title": "Visual Output",
+        "subtitle": "Chart.js & Wordcloud Summary",
         "tone": "slate"
       }
     ]
