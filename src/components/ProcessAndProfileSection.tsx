@@ -1,6 +1,8 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/LocaleProvider';
+import { localizeProfile } from '../i18n/translations';
 import type { ProfileData } from '../schemas/content';
 
 export interface ProcessAndProfileSectionProps {
@@ -12,6 +14,8 @@ export function ProcessAndProfileSection({
   profile,
   certificationCount,
 }: ProcessAndProfileSectionProps) {
+  const { locale, t } = useLocale();
+  const activeProfile = localizeProfile(profile, locale);
   const sectionRef = useRef<HTMLElement>(null);
   const [hoveredGroupIndex, setHoveredGroupIndex] = useState<number | null>(null);
 
@@ -49,17 +53,19 @@ export function ProcessAndProfileSection({
       <div className="mx-auto w-full max-w-[1380px]">
         {/* Band 1: Engineering Approach — 3-Column Hairline Rhythm */}
         <div data-about-reveal className="max-w-2xl">
-          <p className="font-mono text-[12px] font-medium text-ink-muted">Engineering approach</p>
+          <p className="font-mono text-[12px] font-medium text-ink-muted">
+            {t.about.approachEyebrow}
+          </p>
           <h2
             id="about-heading"
             className="mt-2 font-display text-[28px] font-medium leading-[1.12] tracking-[-0.03em] text-ink sm:text-[38px]"
           >
-            How the systems are put together
+            {t.about.approachHeading}
           </h2>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3 lg:mt-14 lg:gap-12">
-          {profile.principles.map((principle) => (
+          {activeProfile.principles.map((principle) => (
             <article
               key={principle.index}
               data-about-reveal
@@ -84,12 +90,14 @@ export function ProcessAndProfileSection({
           className="mt-20 grid grid-cols-1 gap-8 border-t border-border pt-16 lg:mt-24 lg:grid-cols-12 lg:gap-12 lg:pt-20"
         >
           <div className="lg:col-span-4">
-            <p className="font-mono text-[12px] font-medium text-ink-muted">Technical stack</p>
+            <p className="font-mono text-[12px] font-medium text-ink-muted">
+              {t.about.stackEyebrow}
+            </p>
             <h3 className="mt-2 font-display text-[26px] font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[30px]">
-              Tools used across shipped systems
+              {t.about.stackHeading}
             </h3>
             <p className="mt-3 max-w-xs text-[14.5px] leading-[1.6] text-ink-secondary">
-              Core languages, frameworks, and verification tools behind the four projects above.
+              {t.about.stackNote}
             </p>
           </div>
 
@@ -97,7 +105,7 @@ export function ProcessAndProfileSection({
             onMouseLeave={() => setHoveredGroupIndex(null)}
             className="divide-y divide-border border-t border-border lg:col-span-8 lg:border-b"
           >
-            {profile.skillGroups.map((group, index) => {
+            {activeProfile.skillGroups.map((group, index) => {
               const isDimmed = hoveredGroupIndex !== null && hoveredGroupIndex !== index;
               return (
                 <div
@@ -131,9 +139,11 @@ export function ProcessAndProfileSection({
           className="mt-16 grid grid-cols-1 gap-8 border-t border-border pt-16 lg:mt-20 lg:grid-cols-12 lg:gap-12 lg:pt-20"
         >
           <div className="lg:col-span-4">
-            <p className="font-mono text-[12px] font-medium text-ink-muted">Education</p>
+            <p className="font-mono text-[12px] font-medium text-ink-muted">
+              {t.about.educationEyebrow}
+            </p>
             <h3 className="mt-2 font-display text-[26px] font-medium leading-[1.15] tracking-[-0.025em] text-ink sm:text-[30px]">
-              Academic background
+              {t.about.educationHeading}
             </h3>
             {certificationCount > 0 ? (
               <div className="mt-5">
@@ -141,15 +151,14 @@ export function ProcessAndProfileSection({
                   href="#certifications"
                   className="inline-flex min-h-[44px] items-center font-mono text-[12.5px] font-medium text-ink underline decoration-border-strong underline-offset-[6px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                 >
-                  View {certificationCount} verified{' '}
-                  {certificationCount === 1 ? 'certification' : 'certifications'}
+                  {t.about.viewCertifications(certificationCount)}
                 </a>
               </div>
             ) : null}
           </div>
 
           <div className="divide-y divide-border border-y border-border lg:col-span-8">
-            {profile.education.map((edu) => (
+            {activeProfile.education.map((edu) => (
               <article key={edu.institution} className="py-6 sm:py-7">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <h4 className="font-display text-[18px] font-medium tracking-[-0.015em] text-ink">

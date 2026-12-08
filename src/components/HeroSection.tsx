@@ -1,5 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/LocaleProvider';
+import { localizeProfile } from '../i18n/translations';
 import type { ProfileData, Project } from '../schemas/content';
 import { Magnetic } from './Magnetic';
 import { Navbar } from './Navbar';
@@ -17,6 +19,8 @@ export function HeroSection({
   hasCertifications,
   includeNavbar = true,
 }: HeroSectionProps) {
+  const { locale, t } = useLocale();
+  const activeProfile = localizeProfile(profile, locale);
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [isMotionPaused, setIsMotionPaused] = useState(false);
@@ -137,13 +141,15 @@ export function HeroSection({
         >
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11.5px] font-medium text-ink-secondary tabular-nums">
             <span aria-hidden="true" className="inline-block h-px w-5 shrink-0 bg-ink" />
-            <span className="whitespace-nowrap">{profile.identity.locationLabel}</span>
+            <span className="whitespace-nowrap">{activeProfile.identity.locationLabel}</span>
             <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">{String(projects.length).padStart(2, '0')} shipped systems</span>
+            <span className="whitespace-nowrap">
+              {t.hero.shippedSystems(String(projects.length).padStart(2, '0'))}
+            </span>
           </div>
 
           <p className="mt-4 text-[15.5px] leading-[1.6] text-ink sm:text-[16.5px]">
-            {profile.identity.heroBio}
+            {activeProfile.identity.heroBio}
           </p>
         </div>
 
@@ -153,10 +159,10 @@ export function HeroSection({
           className="pointer-events-auto mt-6 flex flex-col items-start lg:mt-0 lg:max-w-[310px] lg:items-end lg:self-center lg:text-right"
         >
           <p className="font-mono text-[11.5px] font-medium text-ink-secondary">
-            B.Sc. Informatics · Universitas Pamulang
+            {t.hero.degreeLine}
           </p>
           <p className="mt-2 font-display text-[26px] font-medium leading-[1.12] tracking-[-0.03em] text-ink sm:text-[30px] xl:text-[34px]">
-            {profile.identity.roleTag}
+            {activeProfile.identity.roleTag}
           </p>
 
           <div className="mt-5 flex flex-col items-start gap-2.5 lg:items-end">
@@ -165,21 +171,21 @@ export function HeroSection({
                 href="#work"
                 className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-ink px-7 text-[13.5px] font-medium text-on-dark transition-colors duration-200 hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                Selected work
+                {t.hero.selectedWorkCta}
               </a>
             </Magnetic>
 
             <div className="flex items-center gap-5">
               <a
-                href={profile.identity.cvPath}
+                href={activeProfile.identity.cvPath}
                 download
                 className="inline-flex min-h-[44px] items-center text-[13.5px] font-medium text-ink underline decoration-ink/50 underline-offset-[6px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
               >
-                Resume (PDF)
+                {t.hero.resumeLink}
               </a>
 
               <a
-                href={profile.contact.githubUrl}
+                href={activeProfile.contact.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center text-[13.5px] font-medium text-ink-secondary underline decoration-ink/30 underline-offset-[6px] transition-colors hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
@@ -261,7 +267,7 @@ export function HeroSection({
             href="#work"
             className="pointer-events-auto inline-flex min-h-[36px] items-center transition-colors hover:text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
           >
-            Scroll to selected work
+            {t.hero.scrollPrompt}
           </a>
 
           {!prefersReducedMotion ? (
@@ -271,7 +277,7 @@ export function HeroSection({
               aria-pressed={isMotionPaused}
               className="pointer-events-auto inline-flex min-h-[36px] items-center px-2 font-mono text-[11px] text-on-dark-muted transition-colors hover:text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
             >
-              {isMotionPaused ? 'Resume text motion' : 'Pause text motion'}
+              {isMotionPaused ? t.hero.resumeMotion : t.hero.pauseMotion}
             </button>
           ) : null}
         </div>

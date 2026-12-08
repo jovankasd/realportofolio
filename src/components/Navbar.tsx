@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useLocale } from '../i18n/LocaleProvider';
 import { profileData } from '../schemas/content';
 import { Magnetic } from './Magnetic';
 import { TransitionLink } from './TransitionLink';
@@ -15,14 +16,9 @@ interface NavItem {
   hash: string;
 }
 
-const BASE_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Work', hash: '#work' },
-  { label: 'About', hash: '#about' },
-  { label: 'Contact', hash: '#contact' },
-];
-
 export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }: NavbarProps) {
   const location = useLocation();
+  const { locale, setLocale, t } = useLocale();
   const [isOpen, setIsOpen] = useState(false);
   const [showFloatingOrb, setShowFloatingOrb] = useState(false);
   const [activeHash, setActiveHash] = useState('#top');
@@ -38,12 +34,16 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
 
   const navItems: NavItem[] = hasCertifications
     ? [
-        BASE_NAV_ITEMS[0],
-        BASE_NAV_ITEMS[1],
-        { label: 'Certifications', hash: '#certifications' },
-        BASE_NAV_ITEMS[2],
+        { label: t.nav.work, hash: '#work' },
+        { label: t.nav.about, hash: '#about' },
+        { label: t.nav.certifications, hash: '#certifications' },
+        { label: t.nav.contact, hash: '#contact' },
       ]
-    : [...BASE_NAV_ITEMS];
+    : [
+        { label: t.nav.work, hash: '#work' },
+        { label: t.nav.about, hash: '#about' },
+        { label: t.nav.contact, hash: '#contact' },
+      ];
 
   // Show floating magnetic orb once user scrolls past Hero top bar
   useEffect(() => {
@@ -206,7 +206,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
         ) : (
           <TransitionLink
             to={`/${item.hash}`}
-            transitionLabel="Home"
+            transitionLabel={t.nav.home}
             onClick={handleClick}
             className={linkClass}
           >
@@ -253,7 +253,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
         <TransitionLink
           key="home"
           to="/"
-          transitionLabel="Home"
+          transitionLabel={t.nav.home}
           data-drawer-link
           onClick={handleClick}
           className={linkClass}
@@ -283,12 +283,62 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
     );
   };
 
+  const renderLocaleSwitch = (tone: 'light' | 'dark') => {
+    const activeCls =
+      tone === 'dark' ? 'font-medium text-on-dark' : 'font-medium text-ink';
+    const inactiveCls =
+      tone === 'dark'
+        ? 'text-on-dark-muted hover:text-on-dark'
+        : 'text-ink-muted hover:text-ink';
+    const focusCls =
+      tone === 'dark'
+        ? 'focus-visible:outline-on-dark'
+        : 'focus-visible:outline-ink';
+    const sepCls = tone === 'dark' ? 'text-border-dark' : 'text-border-strong/70';
+
+    return (
+      <div
+        role="group"
+        aria-label={t.nav.languageGroupLabel}
+        className="inline-flex items-center gap-0.5 font-mono text-[12px]"
+      >
+        <button
+          type="button"
+          lang="en"
+          aria-pressed={locale === 'en'}
+          aria-label="English"
+          onClick={() => setLocale('en')}
+          className={`inline-flex min-h-[36px] min-w-[30px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${focusCls} ${
+            locale === 'en' ? activeCls : inactiveCls
+          }`}
+        >
+          EN
+        </button>
+        <span aria-hidden="true" className={`select-none ${sepCls}`}>
+          /
+        </span>
+        <button
+          type="button"
+          lang="id"
+          aria-pressed={locale === 'id'}
+          aria-label="Bahasa Indonesia"
+          onClick={() => setLocale('id')}
+          className={`inline-flex min-h-[36px] min-w-[30px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${focusCls} ${
+            locale === 'id' ? activeCls : inactiveCls
+          }`}
+        >
+          ID
+        </button>
+      </div>
+    );
+  };
+
   const orbVisible = showFloatingOrb || isOpen;
 
   return (
     <>
       <a href="#main-content" className="skip-link">
-        Skip to content
+        {t.skipToContent}
       </a>
 
       {/* Non-sticky Studio Hero Header (sits transparently over full-bleed Hero on home and scrolls away naturally) */}
@@ -304,7 +354,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
           <Magnetic strength={0.14}>
             <TransitionLink
               to="/"
-              transitionLabel="Home"
+              transitionLabel={t.nav.home}
               className="group inline-flex min-h-[44px] items-center gap-2 text-[14.5px] font-medium tracking-[-0.02em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
             >
               <span
@@ -327,31 +377,36 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
             </TransitionLink>
           </Magnetic>
 
-          <div className="hidden items-center gap-7 md:flex">
+          <div className="hidden items-center gap-6 md:flex">
             {navItems.map((item) => renderTopLink(item))}
+            <span aria-hidden="true" className="h-3.5 w-px bg-border-strong/50" />
+            {renderLocaleSwitch('light')}
             <Magnetic strength={0.18}>
               <a
                 href={profileData.identity.cvPath}
                 download
                 className="inline-flex min-h-[40px] items-center rounded-[4px] border border-border-strong px-3.5 font-mono text-[12px] font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                Resume PDF
+                {t.nav.resumePdf}
               </a>
             </Magnetic>
           </div>
 
-          <button
-            ref={mobileTriggerRef}
-            type="button"
-            aria-expanded={isOpen}
-            aria-controls="studio-nav-drawer"
-            aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[14px] font-medium text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink md:hidden"
-          >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-            <span>Menu</span>
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            {renderLocaleSwitch('light')}
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls="studio-nav-drawer"
+              aria-label={isOpen ? t.nav.closeMenu : t.nav.openMenu}
+              onClick={() => setIsOpen((prev) => !prev)}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[14px] font-medium text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+              <span>{t.nav.menu}</span>
+            </button>
+          </div>
         </nav>
       </header>
 
@@ -371,7 +426,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
             tabIndex={orbVisible ? 0 : -1}
             aria-expanded={isOpen}
             aria-controls="studio-nav-drawer"
-            aria-label={isOpen ? 'Close floating navigation menu' : 'Open floating navigation menu'}
+            aria-label={isOpen ? t.nav.closeFloatingMenu : t.nav.openFloatingMenu}
             onClick={() => setIsOpen((prev) => !prev)}
             className={`group relative flex h-[56px] w-[56px] items-center justify-center rounded-full border shadow-[0_14px_36px_rgba(17,18,20,0.24)] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:h-[64px] sm:w-[64px] ${
               isOpen
@@ -426,9 +481,9 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
             </svg>
 
             <div>
-              <div className="flex items-center justify-between border-b border-border-dark pb-5 pr-16 sm:pr-0">
+              <div className="flex items-center justify-between border-b border-border-dark pb-5 pr-20">
                 <span className="font-mono text-[11px] tracking-[0.08em] text-on-dark-muted">
-                  NAVIGATION
+                  {t.nav.navigationEyebrow}
                 </span>
                 <button
                   ref={closeButtonRef}
@@ -436,24 +491,31 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
                   onClick={closeDrawer}
                   className="sr-only focus:not-sr-only focus:rounded-[4px] focus:border focus:border-on-dark focus:px-3 focus:py-1.5 focus:font-mono focus:text-xs focus:text-on-dark"
                 >
-                  Close menu
+                  {t.nav.closeMenu}
                 </button>
               </div>
 
               <div className="mt-8 flex flex-col gap-1">
-                {renderDrawerLink({ label: 'Home', hash: '#top', isHomeRoute: true })}
+                {renderDrawerLink({ label: t.nav.home, hash: '#top', isHomeRoute: true })}
                 {navItems.map((item) => renderDrawerLink(item))}
               </div>
             </div>
 
-            <div className="space-y-5 border-t border-border-dark pt-6">
+            <div className="space-y-5 border-t border-border-dark pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[11px] tracking-[0.08em] text-on-dark-muted">
+                  {locale === 'id' ? 'BAHASA' : 'LANGUAGE'}
+                </span>
+                {renderLocaleSwitch('dark')}
+              </div>
+
               <a
                 href={profileData.identity.cvPath}
                 download
                 onClick={() => setIsOpen(false)}
                 className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-on-dark px-6 text-[13.5px] font-medium text-ink transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
               >
-                Download Resume (PDF)
+                {t.nav.downloadResume}
               </a>
 
               <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11.5px] text-on-dark-muted">

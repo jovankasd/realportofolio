@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/LocaleProvider';
 import type { Certification } from '../schemas/content';
 import { isSafeHttpsUrl } from '../services/githubCms';
 
@@ -7,6 +8,7 @@ export interface CertificationsSectionProps {
 }
 
 export function CertificationsSection({ certifications }: CertificationsSectionProps) {
+  const { t } = useLocale();
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -44,13 +46,13 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
     >
       <div className="mx-auto w-full max-w-[1380px]">
         <p className="font-mono text-[12px] font-medium text-ink-muted">
-          Certifications &amp; credentials
+          {t.certifications.eyebrow}
         </p>
         <h2
           id="certifications-heading"
           className="mt-2 font-display text-[28px] font-medium leading-[1.12] tracking-[-0.03em] text-ink sm:text-[38px]"
         >
-          Verified credentials
+          {t.certifications.heading}
         </h2>
 
         <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
@@ -92,7 +94,7 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
                   }}
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-4 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
-                  Inspect certificate
+                  {t.certifications.inspectButton}
                 </button>
                 {cert.verifyUrl && isSafeHttpsUrl(cert.verifyUrl) ? (
                   <a
@@ -101,7 +103,7 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-ink underline decoration-border-strong underline-offset-[5px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                   >
-                    Verify credential
+                    {t.certifications.verifyLink}
                   </a>
                 ) : null}
               </div>
@@ -134,11 +136,11 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
               <button
                 ref={closeButtonRef}
                 type="button"
-                aria-label="Close certificate preview"
+                aria-label={t.certifications.closeAria}
                 onClick={closeModal}
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-border-strong px-3 text-xs font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                Close
+                {t.certifications.closeButton}
               </button>
             </div>
 
@@ -166,7 +168,7 @@ export function CertificationsSection({ certifications }: CertificationsSectionP
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 text-xs font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
-                    Open verification page
+                    {t.certifications.openVerificationPage}
                   </a>
                 ) : null}
               </div>

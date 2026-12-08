@@ -1,6 +1,8 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/LocaleProvider';
+import { localizeProfile, localizeProject } from '../i18n/translations';
 import type { ProfileData, Project } from '../schemas/content';
 import { Magnetic } from './Magnetic';
 import { ProjectVisualPreview } from './ProjectVisualPreview';
@@ -12,6 +14,10 @@ export interface SelectedWorksSectionProps {
 }
 
 export function SelectedWorksSection({ projects, profile }: SelectedWorksSectionProps) {
+  const { locale, t } = useLocale();
+  const activeProfile = localizeProfile(profile, locale);
+  const localizedProjects = projects.map((project) => localizeProject(project, locale));
+
   const sectionRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -22,8 +28,8 @@ export function SelectedWorksSection({ projects, profile }: SelectedWorksSection
   const [lastActiveIndex, setLastActiveIndex] = useState(0);
   const [isPointerFine, setIsPointerFine] = useState(false);
 
-  const featured = projects.filter((project) => project.isFeatured).slice(0, 4);
-  const visibleProjects = featured.length > 0 ? featured : projects.slice(0, 4);
+  const featured = localizedProjects.filter((project) => project.isFeatured).slice(0, 4);
+  const visibleProjects = featured.length > 0 ? featured : localizedProjects.slice(0, 4);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -109,23 +115,24 @@ export function SelectedWorksSection({ projects, profile }: SelectedWorksSection
           className="grid grid-cols-1 gap-8 border-b border-border pb-16 lg:grid-cols-12 lg:items-end lg:gap-12 lg:pb-24"
         >
           <p className="font-display text-[26px] font-medium leading-[1.2] tracking-[-0.025em] text-ink sm:text-[34px] lg:col-span-8 lg:text-[42px]">
-            {profile.identity.statementLead}{' '}
+            {activeProfile.identity.statementLead}{' '}
             <span className="font-editorial text-[1.15em] font-normal italic text-ink">
-              {profile.identity.statementAccent}
-            </span>{' '}
-            {profile.identity.statementTail}
+              {activeProfile.identity.statementAccent}
+            </span>
+            {activeProfile.identity.statementTail.startsWith(',') ? '' : ' '}
+            {activeProfile.identity.statementTail}
           </p>
 
           <div className="flex flex-col items-start justify-between gap-6 lg:col-span-4">
             <p className="text-[15px] leading-[1.65] text-ink-secondary">
-              {profile.identity.statementNote}
+              {activeProfile.identity.statementNote}
             </p>
             <Magnetic strength={0.2}>
               <a
                 href="#about"
                 className="inline-flex min-h-[46px] items-center justify-center rounded-full border border-ink bg-transparent px-6 text-[13.5px] font-medium text-ink transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                About my approach
+                {t.works.aboutApproachCta}
               </a>
             </Magnetic>
           </div>
@@ -141,7 +148,7 @@ export function SelectedWorksSection({ projects, profile }: SelectedWorksSection
               id="selected-work-heading"
               className="font-display text-[28px] font-medium tracking-[-0.03em] text-ink sm:text-[36px]"
             >
-              Selected work
+              {t.works.heading}
             </h2>
             <span className="font-mono text-[13px] text-ink-muted tabular-nums">
               ({String(visibleProjects.length).padStart(2, '0')})
@@ -150,10 +157,10 @@ export function SelectedWorksSection({ projects, profile }: SelectedWorksSection
 
           <TransitionLink
             to="/work"
-            transitionLabel="All Work"
+            transitionLabel={t.nav.allWorkLabel}
             className="inline-flex min-h-[44px] items-center font-mono text-[12.5px] font-medium text-ink underline decoration-border-strong underline-offset-[6px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            View full archive ({projects.length})
+            {t.works.viewArchive(projects.length)}
           </TransitionLink>
         </div>
 
@@ -248,7 +255,7 @@ export function SelectedWorksSection({ projects, profile }: SelectedWorksSection
                 {visibleProjects[activeReelIndex]?.number ?? '01'} /{' '}
                 {String(visibleProjects.length).padStart(2, '0')}
               </span>
-              <span className="font-medium text-accent-light">Open case study -&gt;</span>
+              <span className="font-medium text-accent-light">{t.works.openCaseStudy}</span>
             </div>
           </div>
         </div>

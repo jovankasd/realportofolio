@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/LocaleProvider';
 import type { ProfileData } from '../schemas/content';
 import { Magnetic } from './Magnetic';
 
@@ -52,6 +53,7 @@ async function copyTextWithFallback(text: string): Promise<boolean> {
 }
 
 export function FooterSection({ profile }: FooterSectionProps) {
+  const { t } = useLocale();
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [localTime, setLocalTime] = useState<string>(() =>
     formatLocalTime(profile.contact.timezone),
@@ -113,12 +115,12 @@ export function FooterSection({ profile }: FooterSectionProps) {
                 />
               </div>
               <p className="font-mono text-[12px] text-on-dark-muted">
-                Open for software engineering roles &amp; project collaborations
+                {t.footer.availability}
               </p>
             </div>
 
             <h2 className="mt-6 font-display text-[clamp(2.4rem,6vw,5.25rem)] font-medium leading-[0.98] tracking-[-0.04em] text-on-dark">
-              Let&apos;s build something concrete.
+              {t.footer.headline}
             </h2>
           </div>
 
@@ -128,7 +130,7 @@ export function FooterSection({ profile }: FooterSectionProps) {
                 href={`mailto:${profile.contact.email}`}
                 className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-on-dark px-7 text-[14px] font-medium text-ink transition-colors duration-200 hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
               >
-                Email Jovanka
+                {t.footer.emailCta}
               </a>
             </Magnetic>
 
@@ -142,17 +144,17 @@ export function FooterSection({ profile }: FooterSectionProps) {
               }`}
             >
               {copyState === 'copied'
-                ? 'Email copied'
+                ? t.footer.emailCopied
                 : copyState === 'error'
-                  ? 'Copy failed'
-                  : 'Copy email'}
+                  ? t.footer.copyFailed
+                  : t.footer.copyEmail}
             </button>
 
             <span role="status" aria-live="polite" className="sr-only">
               {copyState === 'copied'
-                ? 'Email address copied to clipboard.'
+                ? t.footer.emailCopiedStatus
                 : copyState === 'error'
-                  ? 'Could not copy automatically. Use the email link directly.'
+                  ? t.footer.copyFailedStatus
                   : ''}
             </span>
           </div>
@@ -162,7 +164,7 @@ export function FooterSection({ profile }: FooterSectionProps) {
         <div>
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-5">
-            <p className="font-mono text-[11px] text-on-dark-muted">Direct contact</p>
+            <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.directContact}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14.5px] text-on-dark">
               <a
                 href={`mailto:${profile.contact.email}`}
@@ -182,20 +184,20 @@ export function FooterSection({ profile }: FooterSectionProps) {
           </div>
 
           <div className="lg:col-span-3">
-            <p className="font-mono text-[11px] text-on-dark-muted">Resume</p>
+            <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.resumeLabel}</p>
             <div className="mt-2.5">
               <a
                 href={profile.identity.cvPath}
                 download
                 className="inline-flex min-h-[44px] items-center text-[14.5px] text-on-dark underline decoration-border-dark underline-offset-[6px] transition-colors hover:text-accent-light hover:decoration-accent-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark"
               >
-                Download CV (PDF)
+                {t.footer.downloadCv}
               </a>
             </div>
           </div>
 
           <div className="lg:col-span-4 lg:text-right">
-            <p className="font-mono text-[11px] text-on-dark-muted">Local time</p>
+            <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.localTime}</p>
             <p className="mt-2.5 inline-flex min-h-[44px] items-center font-mono text-[13.5px] text-on-dark tabular-nums">
               {localTime} WIB · {profile.contact.location}
             </p>

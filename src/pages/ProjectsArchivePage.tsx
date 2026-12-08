@@ -4,15 +4,19 @@ import { FooterSection } from '../components/FooterSection';
 import { Navbar } from '../components/Navbar';
 import { ProjectVisualPreview } from '../components/ProjectVisualPreview';
 import { TransitionLink } from '../components/TransitionLink';
+import { useLocale } from '../i18n/LocaleProvider';
+import { localizeProject } from '../i18n/translations';
 import { certificationsData, profileData, projectsData } from '../schemas/content';
 import { isSafeHttpsUrl } from '../services/githubCms';
 
 type VisibilityFilter = 'all' | 'public' | 'private';
 
 export function ProjectsArchivePage() {
+  const { locale, t } = useLocale();
   const [filter, setFilter] = useState<VisibilityFilter>('all');
 
-  const filteredProjects = projectsData.filter((project) => {
+  const localizedProjects = projectsData.map((project) => localizeProject(project, locale));
+  const filteredProjects = localizedProjects.filter((project) => {
     if (filter === 'public') return !project.isPrivate;
     if (filter === 'private') return project.isPrivate;
     return true;
@@ -20,9 +24,9 @@ export function ProjectsArchivePage() {
 
   const publicCount = projectsData.filter((project) => !project.isPrivate).length;
   const filterButtons: Array<{ key: VisibilityFilter; label: string }> = [
-    { key: 'all', label: `All (${projectsData.length})` },
-    { key: 'public', label: `Public GitHub (${publicCount})` },
-    { key: 'private', label: `Private · Local Demo (${projectsData.length - publicCount})` },
+    { key: 'all', label: t.archive.filterAll(projectsData.length) },
+    { key: 'public', label: t.archive.filterPublic(publicCount) },
+    { key: 'private', label: t.archive.filterPrivate(projectsData.length - publicCount) },
   ];
 
   return (
@@ -36,10 +40,10 @@ export function ProjectsArchivePage() {
         <div className="mx-auto w-full max-w-[1380px] px-5 pb-12 sm:px-8 lg:px-12">
           <TransitionLink
             to="/#work"
-            transitionLabel="Home"
+            transitionLabel={t.nav.home}
             className="inline-flex min-h-[44px] items-center font-mono text-[12.5px] font-medium text-ink-secondary underline decoration-border underline-offset-[6px] transition-colors hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            &lt;- Back to home
+            {t.archive.backToHome}
           </TransitionLink>
 
           <div className="mt-8 border-b border-border pb-10">
@@ -47,17 +51,16 @@ export function ProjectsArchivePage() {
               Archive · github.com/jovankasd
             </p>
             <h1 className="mt-2 font-display text-[clamp(2.4rem,5.5vw,4.5rem)] font-medium leading-[1.02] tracking-[-0.035em] text-ink">
-              All shipped projects
+              {t.archive.heading}
             </h1>
             <p className="mt-4 max-w-2xl text-[15.5px] leading-[1.65] text-ink-secondary">
-              Complete record of public repositories and private systems built for real local
-              operations, all available for direct walkthroughs.
+              {t.archive.subtitle}
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
               <div
                 role="group"
-                aria-label="Filter repository visibility"
+                aria-label={t.archive.filterAria}
                 className="flex flex-wrap gap-2"
               >
                 {filterButtons.map((btn) => {
@@ -83,7 +86,7 @@ export function ProjectsArchivePage() {
                 aria-live="polite"
                 className="font-mono text-[12px] text-ink-muted tabular-nums"
               >
-                Showing {filteredProjects.length} of {projectsData.length} projects
+                {t.archive.showingCount(filteredProjects.length, projectsData.length)}
               </p>
             </div>
           </div>
@@ -91,15 +94,13 @@ export function ProjectsArchivePage() {
           <div className="py-12">
             {filteredProjects.length === 0 ? (
               <div className="rounded-[4px] border border-border bg-surface p-10 text-center">
-                <p className="text-[15px] font-medium text-ink">
-                  No projects match the current filter.
-                </p>
+                <p className="text-[15px] font-medium text-ink">{t.archive.emptyState}</p>
                 <button
                   type="button"
                   onClick={() => setFilter('all')}
                   className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-ink px-6 text-xs font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
-                  Show all projects
+                  {t.archive.showAllButton}
                 </button>
               </div>
             ) : (
@@ -150,7 +151,7 @@ export function ProjectsArchivePage() {
                         transitionLabel={project.title}
                         className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-[13px] font-medium text-on-dark transition-colors hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
-                        Read case study
+                        {t.archive.readCaseStudy}
                       </TransitionLink>
                       {!project.isPrivate && project.repoUrl && isSafeHttpsUrl(project.repoUrl) ? (
                         <a
@@ -159,7 +160,7 @@ export function ProjectsArchivePage() {
                           rel="noopener noreferrer"
                           className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-ink underline decoration-border-strong underline-offset-[5px] transition-colors hover:text-accent hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                         >
-                          GitHub repository
+                          {t.archive.githubRepo}
                         </a>
                       ) : null}
                     </div>
