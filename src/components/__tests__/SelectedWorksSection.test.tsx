@@ -45,6 +45,13 @@ describe('SelectedWorksSection', () => {
 
     expect(screen.getByRole('link', { name: /View full archive/i })).toHaveAttribute('href', '/work');
     expect(container.textContent ?? '').not.toMatch(/Cikini|Rp\s*0|hemat biaya|projects\.json|\u2014/i);
+
+    const autoSwipeToggle = screen.getByRole('button', { name: /Pause automatic project carousel/i });
+    expect(autoSwipeToggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(autoSwipeToggle);
+    expect(
+      screen.getByRole('button', { name: /Resume automatic project carousel/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders uploaded thumbnailPath images when provided and falls back cleanly on image error', () => {

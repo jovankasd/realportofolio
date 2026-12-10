@@ -14,6 +14,12 @@
       ]
     },
     {
+      "source": "/fonts/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
       "source": "/kelola(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
@@ -23,7 +29,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|credentials/|robots\\.txt$|CV_.*\\.pdf$).*)",
+      "source": "/((?!assets/|images/|credentials/|fonts/|robots\\.txt$|CV_.*\\.pdf$).*)",
       "destination": "/index.html"
     }
   ]

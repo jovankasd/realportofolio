@@ -31,6 +31,10 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
   const drawerBackdropRef = useRef<HTMLDivElement>(null);
 
   const isHome = location.pathname === '/';
+  const isWorkRoute =
+    location.pathname.startsWith('/work') || location.pathname.startsWith('/proyek');
+  const isCertificationsRoute =
+    location.pathname === '/certifications' || location.pathname === '/sertifikat';
 
   const navItems: NavItem[] = hasCertifications
     ? [
@@ -174,7 +178,10 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
   };
 
   const renderTopLink = (item: NavItem) => {
-    const isActive = isHome && activeHash === item.hash;
+    const isRouteMatch =
+      (item.hash === '#work' && isWorkRoute) ||
+      (item.hash === '#certifications' && isCertificationsRoute);
+    const isActive = isHome ? activeHash === item.hash : isRouteMatch;
     const linkClass = `group relative inline-flex min-h-[44px] items-center px-1.5 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink ${
       isActive ? 'text-ink' : 'text-ink-secondary hover:text-ink'
     }`;
@@ -207,6 +214,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
           <TransitionLink
             to={`/${item.hash}`}
             transitionLabel={t.nav.home}
+            aria-current={isRouteMatch ? 'page' : undefined}
             onClick={handleClick}
             className={linkClass}
           >
@@ -218,9 +226,15 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
   };
 
   const renderDrawerLink = (item: NavItem & { isHomeRoute?: boolean }) => {
+    const isRouteMatch =
+      !item.isHomeRoute &&
+      ((item.hash === '#work' && isWorkRoute) ||
+        (item.hash === '#certifications' && isCertificationsRoute));
     const isActive = item.isHomeRoute
       ? isHome && activeHash === '#top'
-      : isHome && activeHash === item.hash;
+      : isHome
+        ? activeHash === item.hash
+        : isRouteMatch;
 
     const linkClass =
       'group relative flex min-h-[58px] items-center gap-4 py-2 font-display text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-on-dark transition-all duration-200 hover:translate-x-2 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-on-dark sm:text-[44px]';
@@ -274,6 +288,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
         key={item.hash}
         to={`/${item.hash}`}
         transitionLabel={item.label}
+        aria-current={isRouteMatch ? 'page' : undefined}
         data-drawer-link
         onClick={handleClick}
         className={linkClass}
@@ -308,7 +323,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
           aria-pressed={locale === 'en'}
           aria-label="English"
           onClick={() => setLocale('en')}
-          className={`inline-flex min-h-[36px] min-w-[30px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${focusCls} ${
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-[36px] md:min-w-[32px] ${focusCls} ${
             locale === 'en' ? activeCls : inactiveCls
           }`}
         >
@@ -323,7 +338,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
           aria-pressed={locale === 'id'}
           aria-label="Bahasa Indonesia"
           onClick={() => setLocale('id')}
-          className={`inline-flex min-h-[36px] min-w-[30px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${focusCls} ${
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[3px] px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-[36px] md:min-w-[32px] ${focusCls} ${
             locale === 'id' ? activeCls : inactiveCls
           }`}
         >
@@ -349,7 +364,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
       >
         <nav
           aria-label="Primary navigation"
-          className="mx-auto flex h-20 w-full max-w-[1380px] items-center justify-between px-5 sm:px-8 md:h-24 lg:px-12"
+          className="mx-auto flex h-[72px] w-full max-w-[1380px] items-center justify-between px-5 sm:px-8 md:h-24 lg:px-12"
         >
           <Magnetic strength={0.14}>
             <TransitionLink
@@ -410,46 +425,88 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
         </nav>
       </header>
 
-      {/* Floating Magnetic Menu Orb (pops in cleanly once scrolled past top bar) */}
+      {/* Floating Navigation: Thumb-zone Bottom Pill on mobile, Floating Magnetic Menu Orb on desktop */}
       <div
         data-testid="floating-menu-orb-wrap"
-        className={`fixed right-5 top-5 z-[60] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:right-8 sm:top-7 ${
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[60] -translate-x-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:bottom-auto md:left-auto md:right-8 md:top-7 md:translate-x-0 ${
           orbVisible
             ? 'scale-100 opacity-100'
             : 'pointer-events-none scale-0 opacity-0'
         }`}
       >
-        <Magnetic strength={0.3}>
-          <button
-            ref={orbButtonRef}
-            type="button"
-            tabIndex={orbVisible ? 0 : -1}
-            aria-expanded={isOpen}
-            aria-controls="studio-nav-drawer"
-            aria-label={isOpen ? t.nav.closeFloatingMenu : t.nav.openFloatingMenu}
-            onClick={() => setIsOpen((prev) => !prev)}
-            className={`group relative flex h-[56px] w-[56px] items-center justify-center rounded-full border shadow-[0_14px_36px_rgba(17,18,20,0.24)] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:h-[64px] sm:w-[64px] ${
-              isOpen
-                ? 'border-accent bg-accent text-white'
-                : 'border-border-dark bg-obsidian text-on-dark hover:border-accent hover:bg-accent hover:text-white'
-            }`}
-          >
-            <span className="relative flex h-4 w-5 flex-col items-center justify-center">
-              <span
-                aria-hidden="true"
-                className={`block h-[1.5px] w-5 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] ${
-                  isOpen ? 'translate-y-[0.75px] rotate-45' : '-translate-y-[3.5px]'
-                }`}
-              />
-              <span
-                aria-hidden="true"
-                className={`block h-[1.5px] w-5 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] ${
-                  isOpen ? '-translate-y-[0.75px] -rotate-45' : 'translate-y-[3.5px]'
-                }`}
-              />
-            </span>
-          </button>
-        </Magnetic>
+        <div className="flex items-center gap-1 rounded-full border border-border-dark bg-obsidian/95 p-1.5 shadow-[0_14px_36px_rgba(17,18,20,0.32)] md:block md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          {!isOpen ? (
+            <div className="flex items-center gap-0.5 pl-1 md:hidden">
+              {navItems.slice(0, 2).map((item) => {
+                const isActive = isHome && activeHash === item.hash;
+                const pillLinkClass = `inline-flex min-h-[44px] items-center rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark ${
+                  isActive
+                    ? 'bg-obsidian-surface text-on-dark'
+                    : 'text-on-dark-muted hover:text-on-dark'
+                }`;
+                const useLocalAnchor = isHome || item.hash === '#contact';
+                return useLocalAnchor ? (
+                  <a
+                    key={`pill-${item.hash}`}
+                    href={item.hash}
+                    tabIndex={orbVisible ? 0 : -1}
+                    onClick={() => {
+                      if (isHome) setActiveHash(item.hash);
+                    }}
+                    className={pillLinkClass}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <TransitionLink
+                    key={`pill-${item.hash}`}
+                    to={`/${item.hash}`}
+                    transitionLabel={item.label}
+                    tabIndex={orbVisible ? 0 : -1}
+                    className={pillLinkClass}
+                  >
+                    {item.label}
+                  </TransitionLink>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <Magnetic strength={0.3}>
+            <button
+              ref={orbButtonRef}
+              type="button"
+              tabIndex={orbVisible ? 0 : -1}
+              aria-expanded={isOpen}
+              aria-controls="studio-nav-drawer"
+              aria-label={isOpen ? t.nav.closeFloatingMenu : t.nav.openFloatingMenu}
+              onClick={() => setIsOpen((prev) => !prev)}
+              className={`group relative flex h-[44px] items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-[64px] md:w-[64px] md:gap-0 md:border md:px-0 md:shadow-[0_14px_36px_rgba(17,18,20,0.24)] ${
+                isOpen
+                  ? 'bg-accent text-white md:border-accent'
+                  : 'bg-obsidian-surface text-on-dark hover:bg-accent hover:text-white md:border-border-dark md:bg-obsidian md:hover:border-accent'
+              }`}
+            >
+              <span className="relative flex h-4 w-4 flex-col items-center justify-center md:w-5">
+                <span
+                  aria-hidden="true"
+                  className={`block h-[1.5px] w-4 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] md:w-5 ${
+                    isOpen ? 'translate-y-[0.75px] rotate-45' : '-translate-y-[3px] md:-translate-y-[3.5px]'
+                  }`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`block h-[1.5px] w-4 bg-current transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] md:w-5 ${
+                    isOpen ? '-translate-y-[0.75px] -rotate-45' : 'translate-y-[3px] md:translate-y-[3.5px]'
+                  }`}
+                />
+              </span>
+              <span className="md:hidden">
+                {isOpen ? t.certifications.closeButton : t.nav.menu}
+              </span>
+            </button>
+          </Magnetic>
+        </div>
       </div>
 
       {/* Curved Obsidian Side Drawer */}
@@ -468,7 +525,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
             role="dialog"
             aria-modal="true"
             aria-label="Studio navigation"
-            className="relative z-10 flex h-full w-full flex-col justify-between bg-obsidian px-8 pb-10 pt-8 text-on-dark sm:w-[460px] sm:px-14 sm:pb-12 sm:pt-12"
+            className="relative z-10 flex h-full w-full flex-col justify-between bg-obsidian px-6 pb-24 pt-7 text-on-dark sm:w-[460px] sm:px-14 md:pb-12 md:pt-12"
           >
             {/* Dynamic Curved SVG Left Edge (morphs curved -> straight on slide-in) */}
             <svg
@@ -481,7 +538,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
             </svg>
 
             <div>
-              <div className="flex items-center justify-between border-b border-border-dark pb-5 pr-20">
+              <div className="flex items-center justify-between border-b border-border-dark pb-5 md:pr-20">
                 <span className="font-mono text-[11px] tracking-[0.08em] text-on-dark-muted">
                   {t.nav.navigationEyebrow}
                 </span>
@@ -518,10 +575,10 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
                 {t.nav.downloadResume}
               </a>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11.5px] text-on-dark-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px] text-on-dark-muted">
                 <a
                   href={`mailto:${profileData.contact.email}`}
-                  className="underline-offset-4 hover:text-on-dark hover:underline"
+                  className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-on-dark hover:underline"
                 >
                   {profileData.contact.email}
                 </a>
@@ -529,7 +586,7 @@ export function Navbar({ hasCertifications, brandName = 'Jovanka Surya Dilla' }:
                   href={profileData.contact.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline-offset-4 hover:text-on-dark hover:underline"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-end underline-offset-4 hover:text-on-dark hover:underline"
                 >
                   GitHub
                 </a>

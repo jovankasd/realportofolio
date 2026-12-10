@@ -40,6 +40,12 @@ export interface UiCopy {
     heading: string;
     viewArchive: (count: number) => string;
     openCaseStudy: string;
+    swipeHint: string;
+    carouselLabel: string;
+    pauseAutoSwipe: string;
+    resumeAutoSwipe: string;
+    autoSwipeLabel: string;
+    pausedLabel: string;
   };
   about: {
     approachEyebrow: string;
@@ -59,6 +65,25 @@ export interface UiCopy {
     closeButton: string;
     closeAria: string;
     openVerificationPage: string;
+    viewArchive: (count: number) => string;
+    allCertificationsLabel: string;
+    backToCertifications: string;
+    carouselLabel: string;
+    pauseAutoSwipe: string;
+    resumeAutoSwipe: string;
+    pageSubtitle: string;
+    sampleNotice: string;
+    sampleBadge: string;
+    sampleModalNote: string;
+    filterAria: string;
+    filterAll: (count: number) => string;
+    filterEngineering: (count: number) => string;
+    filterAi: (count: number) => string;
+    filterCloud: (count: number) => string;
+    showingCount: (shown: number, total: number) => string;
+    emptyFilterState: string;
+    showAllButton: string;
+    viewPageLink: (count: number) => string;
   };
   footer: {
     availability: string;
@@ -158,6 +183,12 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       heading: 'Selected work',
       viewArchive: (count) => `View full archive (${count})`,
       openCaseStudy: 'Open case study ->',
+      swipeHint: 'Swipe',
+      carouselLabel: 'Selected projects carousel',
+      pauseAutoSwipe: 'Pause automatic project carousel',
+      resumeAutoSwipe: 'Resume automatic project carousel',
+      autoSwipeLabel: 'Auto',
+      pausedLabel: 'Paused',
     },
     about: {
       approachEyebrow: 'Engineering approach',
@@ -172,12 +203,34 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     },
     certifications: {
       eyebrow: 'Certifications & credentials',
-      heading: 'Verified credentials',
+      heading: 'Certifications',
       inspectButton: 'Inspect certificate',
       verifyLink: 'Verify credential',
       closeButton: 'Close',
       closeAria: 'Close certificate preview',
       openVerificationPage: 'Open verification page',
+      viewArchive: (count) => `View full archive (${count})`,
+      allCertificationsLabel: 'All Certifications',
+      backToCertifications: '<- Back to home',
+      carouselLabel: 'Certifications carousel',
+      pauseAutoSwipe: 'Pause automatic certifications carousel',
+      resumeAutoSwipe: 'Resume automatic certifications carousel',
+      pageSubtitle:
+        'Complete record of technical certifications, coursework credentials, and sample placeholders ready to be replaced as verified certificates are published.',
+      sampleNotice:
+        'Sample preview · Showing 3 dummy placeholder certificates until verified credentials are published.',
+      sampleBadge: 'SAMPLE',
+      sampleModalNote:
+        'Dummy placeholder entry for layout preview. No external verification URL is attached.',
+      filterAria: 'Filter certificates by focus area',
+      filterAll: (count) => `All (${count})`,
+      filterEngineering: (count) => `Engineering (${count})`,
+      filterAi: (count) => `Applied AI (${count})`,
+      filterCloud: (count) => `Cloud & QA (${count})`,
+      showingCount: (shown, total) => `Showing ${shown} of ${total} certificates`,
+      emptyFilterState: 'No certificates match the current category.',
+      showAllButton: 'Show all certificates',
+      viewPageLink: (count) => `View certificates (${count})`,
     },
     footer: {
       availability: 'Open for software engineering roles & project collaborations',
@@ -276,6 +329,12 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       heading: 'Karya pilihan',
       viewArchive: (count) => `Lihat arsip lengkap (${count})`,
       openCaseStudy: 'Buka studi kasus ->',
+      swipeHint: 'Geser',
+      carouselLabel: 'Karusel karya pilihan',
+      pauseAutoSwipe: 'Jeda geser otomatis proyek',
+      resumeAutoSwipe: 'Lanjutkan geser otomatis proyek',
+      autoSwipeLabel: 'Otomatis',
+      pausedLabel: 'Dijeda',
     },
     about: {
       approachEyebrow: 'Pendekatan rekayasa',
@@ -290,12 +349,34 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     },
     certifications: {
       eyebrow: 'Sertifikasi & kredensial',
-      heading: 'Kredensial terverifikasi',
+      heading: 'Sertifikasi',
       inspectButton: 'Lihat sertifikat',
       verifyLink: 'Verifikasi kredensial',
       closeButton: 'Tutup',
       closeAria: 'Tutup pratinjau sertifikat',
       openVerificationPage: 'Buka halaman verifikasi',
+      viewArchive: (count) => `Lihat arsip lengkap (${count})`,
+      allCertificationsLabel: 'Semua Sertifikasi',
+      backToCertifications: '<- Kembali ke beranda',
+      carouselLabel: 'Karusel sertifikasi',
+      pauseAutoSwipe: 'Jeda geser otomatis sertifikasi',
+      resumeAutoSwipe: 'Lanjutkan geser otomatis sertifikasi',
+      pageSubtitle:
+        'Catatan lengkap sertifikasi teknis, pelatihan rekayasa perangkat lunak, serta contoh dummy yang akan otomatis diganti saat kredensial asli dipublikasikan.',
+      sampleNotice:
+        'Pratinjau contoh · Menampilkan 3 sertifikat dummy sebagai contoh tata letak sebelum kredensial asli dipublikasikan.',
+      sampleBadge: 'CONTOH',
+      sampleModalNote:
+        'Entri dummy untuk pratinjau tata letak. Tautan verifikasi eksternal akan aktif setelah sertifikat asli diunggah.',
+      filterAria: 'Filter sertifikat berdasarkan bidang',
+      filterAll: (count) => `Semua (${count})`,
+      filterEngineering: (count) => `Rekayasa Web (${count})`,
+      filterAi: (count) => `AI Terapan (${count})`,
+      filterCloud: (count) => `Cloud & QA (${count})`,
+      showingCount: (shown, total) => `Menampilkan ${shown} dari ${total} sertifikat`,
+      emptyFilterState: 'Belum ada sertifikat pada kategori ini.',
+      showAllButton: 'Tampilkan semua sertifikat',
+      viewPageLink: (count) => `Lihat sertifikasi (${count})`,
     },
     footer: {
       availability: 'Terbuka untuk peran software engineering & kolaborasi proyek',

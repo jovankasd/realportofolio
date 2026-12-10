@@ -7,7 +7,7 @@ import { ProjectVisualPreview } from '../components/ProjectVisualPreview';
 import { TransitionLink } from '../components/TransitionLink';
 import { useLocale } from '../i18n/LocaleProvider';
 import { getProjectKeySpecs, localizeProject } from '../i18n/translations';
-import { certificationsData, profileData, projectsData } from '../schemas/content';
+import { profileData, projectsData } from '../schemas/content';
 import { isSafeHttpsUrl } from '../services/githubCms';
 
 export function ProjectDetailPage() {
@@ -21,10 +21,7 @@ export function ProjectDetailPage() {
     return (
       <div className="flex min-h-screen flex-col justify-between bg-canvas text-ink">
         <div>
-          <Navbar
-            hasCertifications={certificationsData.length > 0}
-            brandName={profileData.identity.fullName}
-          />
+          <Navbar hasCertifications brandName={profileData.identity.fullName} />
           <main
             id="main-content"
             className="mx-auto max-w-2xl px-5 pb-24 pt-14 text-left sm:px-8"
@@ -80,10 +77,7 @@ export function ProjectDetailPage() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <Navbar
-        hasCertifications={certificationsData.length > 0}
-        brandName={profileData.identity.fullName}
-      />
+      <Navbar hasCertifications brandName={profileData.identity.fullName} />
 
       <main id="main-content" className="animate-page-enter pt-4 md:pt-8">
         <div className="mx-auto w-full max-w-[1380px] px-5 pb-20 sm:px-8 lg:px-12 lg:pb-28">

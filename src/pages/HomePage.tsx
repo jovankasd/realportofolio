@@ -4,28 +4,31 @@ import { HeroSection } from '../components/HeroSection';
 import { Navbar } from '../components/Navbar';
 import { ProcessAndProfileSection } from '../components/ProcessAndProfileSection';
 import { SelectedWorksSection } from '../components/SelectedWorksSection';
+import { DUMMY_CERTIFICATIONS_COUNT } from '../data/dummyCertifications';
 import { certificationsData, profileData, projectsData } from '../schemas/content';
 
 export function HomePage() {
+  const activeCertCount = certificationsData.length || DUMMY_CERTIFICATIONS_COUNT;
+
   return (
     <div className="relative min-h-screen bg-canvas text-ink">
-      <Navbar
-        hasCertifications={certificationsData.length > 0}
-        brandName={profileData.identity.fullName}
-      />
+      <Navbar hasCertifications brandName={profileData.identity.fullName} />
       <main id="main-content">
         <HeroSection
           profile={profileData}
           projects={projectsData}
-          hasCertifications={certificationsData.length > 0}
+          hasCertifications
           includeNavbar={false}
         />
         <SelectedWorksSection projects={projectsData} profile={profileData} />
         <ProcessAndProfileSection
           profile={profileData}
-          certificationCount={certificationsData.length}
+          certificationCount={activeCertCount}
         />
-        <CertificationsSection certifications={certificationsData} />
+        <CertificationsSection
+          certifications={certificationsData}
+          showSamplesWhenEmpty
+        />
       </main>
       <FooterSection profile={profileData} />
     </div>

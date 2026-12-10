@@ -12,6 +12,25 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const INTRO_GREETINGS = ['Hello', 'Halo', 'Bonjour', 'こんにちは', 'Jovanka S.D.'] as const;
+const INTRO_SEEN_STORAGE_KEY = 'jovanka_portfolio_intro_seen_v1';
+
+function hasSeenIntroThisSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markIntroSeenThisSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(INTRO_SEEN_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage write errors in restricted browsing contexts.
+  }
+}
 
 interface PageTransitionContextValue {
   navigateWithTransition: (to: string, label?: string) => void;
@@ -45,6 +64,7 @@ function inferRouteLabel(to: string): string {
   if (to === '/' || to.startsWith('/#')) return 'Home';
   if (to === '/work' || to === '/proyek') return 'All Work';
   if (to.startsWith('/work/') || to.startsWith('/proyek/')) return 'Case Study';
+  if (to === '/certifications' || to === '/sertifikat') return 'Certifications';
   return 'Jovanka S.D.';
 }
 
@@ -58,7 +78,7 @@ export function PageTransitionProvider({ children }: PageTransitionProviderProps
 
   const isKelolaRoute = location.pathname.startsWith('/kelola');
   const [introActive, setIntroActive] = useState<boolean>(
-    () => !isKelolaRoute && shouldAnimateTransitions(),
+    () => !isKelolaRoute && shouldAnimateTransitions() && !hasSeenIntroThisSession(),
   );
   const [greetingIndex, setGreetingIndex] = useState(0);
 
@@ -82,27 +102,34 @@ export function PageTransitionProvider({ children }: PageTransitionProviderProps
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const isMobileViewport =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 767px)').matches;
+
     let cancelled = false;
     const timeouts: number[] = [];
-    const delays = [210, 145, 135, 135, 220];
+    const delays = isMobileViewport ? [140, 95, 90, 90, 150] : [210, 145, 135, 135, 220];
+    const liftDuration = isMobileViewport ? 0.56 : 0.78;
     let elapsed = 0;
 
     INTRO_GREETINGS.forEach((_, idx) => {
       if (idx === 0) return;
-      elapsed += delays[idx - 1] ?? 140;
+      elapsed += delays[idx - 1] ?? 120;
       const tid = window.setTimeout(() => {
         if (!cancelled) setGreetingIndex(idx);
       }, elapsed);
       timeouts.push(tid);
     });
 
-    const liftStartMs = elapsed + (delays[INTRO_GREETINGS.length - 1] ?? 220);
+    const liftStartMs = elapsed + (delays[INTRO_GREETINGS.length - 1] ?? 180);
 
     let ctx: gsap.Context | null = null;
     const liftTid = window.setTimeout(() => {
       if (cancelled || !introCurtainRef.current) return;
 
       document.body.style.overflow = prevOverflow;
+      markIntroSeenThisSession();
 
       ctx = gsap.context(() => {
         const tl = gsap.timeline({
@@ -119,7 +146,7 @@ export function PageTransitionProvider({ children }: PageTransitionProviderProps
             {
               y: -26,
               opacity: 0,
-              duration: 0.34,
+              duration: isMobileViewport ? 0.24 : 0.34,
               ease: 'power2.in',
             },
             0,
@@ -130,7 +157,7 @@ export function PageTransitionProvider({ children }: PageTransitionProviderProps
           introCurtainRef.current,
           {
             yPercent: -105,
-            duration: 0.78,
+            duration: liftDuration,
             ease: 'power4.inOut',
           },
           0.08,
@@ -141,7 +168,7 @@ export function PageTransitionProvider({ children }: PageTransitionProviderProps
             introCurvePathRef.current,
             {
               attr: { d: 'M0 0 L1440 0 L1440 0 Q720 0 0 0 Z' },
-              duration: 0.78,
+              duration: liftDuration,
               ease: 'power4.inOut',
             },
             0.08,

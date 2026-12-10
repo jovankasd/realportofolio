@@ -96,14 +96,14 @@ export function FooterSection({ profile }: FooterSectionProps) {
     <footer
       id="contact"
       aria-label="Contact and resume"
-      className="flex min-h-[100dvh] flex-col bg-obsidian px-5 pb-10 pt-24 text-on-dark sm:px-8 lg:px-12 lg:pb-12 lg:pt-28"
+      className="flex flex-col bg-obsidian px-5 pb-28 pt-14 text-on-dark sm:px-8 sm:pt-20 md:pb-12 lg:min-h-[100dvh] lg:px-12 lg:pb-12 lg:pt-28"
     >
-      <div className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col justify-between gap-14">
+      <div className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col justify-between gap-10 lg:gap-14">
         {/* Top Editorial Callout */}
-        <div className="my-auto flex flex-col justify-between gap-10 border-b border-border-dark pb-14 pt-4 lg:flex-row lg:items-end lg:pb-16">
+        <div className="flex flex-col justify-between gap-8 border-b border-border-dark pb-10 pt-2 lg:my-auto lg:flex-row lg:items-end lg:gap-10 lg:pb-16 lg:pt-4">
           <div className="max-w-2xl">
-            <div className="flex items-center gap-4">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border-dark bg-obsidian-surface">
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-border-dark bg-obsidian-surface sm:h-14 sm:w-14">
                 <img
                   src={profile.identity.portraitPath}
                   alt=""
@@ -114,17 +114,17 @@ export function FooterSection({ profile }: FooterSectionProps) {
                   className="h-full w-full object-cover object-top grayscale contrast-[1.08]"
                 />
               </div>
-              <p className="font-mono text-[12px] text-on-dark-muted">
+              <p className="font-mono text-[11.5px] text-on-dark-muted sm:text-[12px]">
                 {t.footer.availability}
               </p>
             </div>
 
-            <h2 className="mt-6 font-display text-[clamp(2.4rem,6vw,5.25rem)] font-medium leading-[0.98] tracking-[-0.04em] text-on-dark">
+            <h2 className="mt-5 font-display text-[clamp(2.2rem,8vw,5.25rem)] font-medium leading-[0.98] tracking-[-0.04em] text-on-dark lg:mt-6">
               {t.footer.headline}
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3.5">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-3.5">
             <Magnetic strength={0.2}>
               <a
                 href={`mailto:${profile.contact.email}`}
@@ -162,10 +162,10 @@ export function FooterSection({ profile }: FooterSectionProps) {
 
         {/* Bottom Utility Metadata & Copyright Block */}
         <div>
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-12 lg:items-end lg:gap-8">
           <div className="lg:col-span-5">
             <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.directContact}</p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14.5px] text-on-dark">
+            <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-[14.5px] text-on-dark lg:mt-2.5 lg:gap-y-2">
               <a
                 href={`mailto:${profile.contact.email}`}
                 className="inline-flex min-h-[44px] items-center break-all underline-offset-4 hover:text-accent-light hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark sm:break-normal"
@@ -185,7 +185,7 @@ export function FooterSection({ profile }: FooterSectionProps) {
 
           <div className="lg:col-span-3">
             <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.resumeLabel}</p>
-            <div className="mt-2.5">
+            <div className="mt-2 lg:mt-2.5">
               <a
                 href={profile.identity.cvPath}
                 download
@@ -198,13 +198,13 @@ export function FooterSection({ profile }: FooterSectionProps) {
 
           <div className="lg:col-span-4 lg:text-right">
             <p className="font-mono text-[11px] text-on-dark-muted">{t.footer.localTime}</p>
-            <p className="mt-2.5 inline-flex min-h-[44px] items-center font-mono text-[13.5px] text-on-dark tabular-nums">
+            <p className="mt-2 inline-flex min-h-[44px] items-center font-mono text-[13.5px] text-on-dark tabular-nums lg:mt-2.5">
               {localTime} WIB · {profile.contact.location}
             </p>
           </div>
         </div>
 
-          <div className="mt-10 flex flex-col justify-between gap-2 border-t border-border-dark pt-6 font-mono text-[11.5px] text-on-dark-muted sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-col justify-between gap-2 border-t border-border-dark pt-5 font-mono text-[11.5px] text-on-dark-muted sm:flex-row sm:items-center lg:mt-10 lg:pt-6">
             <p>&copy; 2026 {profile.identity.fullName}</p>
             <p>{profile.identity.roleTag}</p>
           </div>

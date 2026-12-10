@@ -7,6 +7,10 @@ import { HomePage } from './pages/HomePage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { ProjectsArchivePage } from './pages/ProjectsArchivePage';
 
+const CertificationsPage = lazy(() =>
+  import('./pages/CertificationsPage').then((mod) => ({ default: mod.CertificationsPage })),
+);
+
 const KelolaPage = lazy(() =>
   import('./pages/KelolaPage').then((mod) => ({ default: mod.KelolaPage })),
 );
@@ -24,6 +28,8 @@ export function App() {
                 <Route path="/work/:slug" element={<ProjectDetailPage />} />
                 <Route path="/proyek" element={<ProjectsArchivePage />} />
                 <Route path="/proyek/:slug" element={<ProjectDetailPage />} />
+                <Route path="/certifications" element={<CertificationsPage />} />
+                <Route path="/sertifikat" element={<CertificationsPage />} />
                 <Route path="/kelola" element={<KelolaPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
